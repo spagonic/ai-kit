@@ -59,6 +59,9 @@ Per tutti i dettagli (inclusa l'installazione locale a un singolo progetto), ved
      ```bash
      python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PERCORSO_PROGETTO>"
      ```
+   > **Esempi rapidi per i prompt del wizard**:
+   > - **Autore**: tuo nome/handle (es. `mrossi`, oppure `Invio` per default OS).
+   > - **`team-memory-mcp` (punto 7)**: rispondi **`N`** se lavori da solo (bastano `ltm/` + `docs/`). Rispondi **`s`** solo per team live: inserisci l'URL del repo memoria (es. `https://github.com/org/progetto-memory.git`), branch (`main` su repo dedicato, `team-memory` se stesso repo del codice), sottocartella **vuota** (`Invio`), path `server.py` **default** (`Invio`). Vedi [INSTALL.md](INSTALL.md) per la tabella completa dei campi.
 2. **Verifica conformità & anti-divergenza (`--strict`)**:
    - **Windows (PowerShell)**:
      ```powershell

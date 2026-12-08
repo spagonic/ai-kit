@@ -98,6 +98,25 @@ Esegui il wizard interattivo (salva le scelte in `.ai-kit.json`, supporta `--yes
   python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PERCORSO_PROGETTO>"
   ```
 
+### Guida ai campi del wizard (esempi pratici)
+
+> Premi `Invio` su qualsiasi campo per accettare il valore proposto tra `[quadre]`. Il wizard è **idempotente**: puoi rilanciarlo in qualsiasi momento per cambiare scelta.
+
+| Prompt del wizard | Cosa inserire / Esempio pratico |
+|---|---|
+| `1. Nome progetto` | Nome del repository/progetto (es. `snow`; default = nome cartella). |
+| `2. Autore (per ADR / handoff / Git)` | Il tuo nome o handle usato nei record (es. `Mario Rossi` o `mrossi`; `Invio` per mantenere lo username OS). |
+| `3. Harness da supportare` | Premi `Invio` per mantenere tutti (`antigravity,claude,copilot,codex,cursor`), oppure indica solo quelli usati dal team. |
+| `4-5. docs/ e ltm/` | `S` (consigliato): crea i template in `docs/` e la memoria locale LTM in `ltm/`. |
+| `6. Caveman Mode` | `S` + livello `lite` / `full` (consigliato) / `ultra` per ridurre il consumo di token. |
+| `7. Configurare team-memory-mcp?` | **`N` se lavori da solo** o non hai ancora un repo Git condiviso (bastano `ltm/` + `docs/`). **`s` se vuoi condivisione live in team** (puoi anche attivarlo in seguito rilanciando il wizard). |
+| ↳ `URL o path repository Git di memoria` | URL del repo Git condiviso (es. `https://github.com/tua-org/snow-memory.git` per un repo dedicato, oppure lo stesso URL del progetto se usi un branch separato). |
+| ↳ `Branch Git di memoria [main]` | `main` se usi un repo dedicato alla memoria; `team-memory` (o altro branch dedicato) se punti allo stesso repo del codice. |
+| ↳ `Sottocartella nel repo memoria` | Premi **`Invio`** (vuoto = salva nella root del repo memoria), oppure es. `docs` se vuoi isolare i file in una sottocartella. |
+| ↳ `Path a team-memory-mcp/server.py` | Premi **`Invio`** per accettare il path precompilato nelle skill globali (`~/.agents/skills/team-memory-mcp/server.py`). |
+| `9. Backup automatico (.ai-kit-backup/)` | `S` (consigliato): crea un backup locale prima di scrivere i file. |
+| `Azione finale (apply/dry-run/cancel)` | `apply` per applicare, `dry-run` per simulare senza scrivere file. |
+
 ### Cosa configura lo script nel progetto
 - **Backup pre-migrazione**: in `.ai-kit-backup/<YYYYMMDD-HHMMSS>/` (ignorato da Git).
 - **Migrazione legacy/Kiro**: `.kiro/` → `docs/` e `docs/specs/`, `.cursorrules`/`.windsurfrules`/`GEMINI.md` → `docs/migrated/`.
