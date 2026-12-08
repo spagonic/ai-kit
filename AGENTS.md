@@ -23,6 +23,9 @@ Questo workspace usa memoria locale a lungo termine in `ltm/` (gestita via `pyth
 - **Ad ogni sessione con decisioni, modifiche o nuove conoscenze**: registra un checkpoint in LTM e rigenera il runtime:
   - `python ltm/bin/ltm.py checkpoint --from-json <path_json>` (o `capture-turn`)
   - `python ltm/bin/ltm.py regenerate`
+- **Ispezione, pulizia e riarmonizzazione LTM**:
+  - Web UI: `python ltm/bin/ltm_web.py` (ricerca, selezione/cancellazione, rilevamento conflitti, riarmonizzazione)
+  - CLI: `python ltm/bin/ltm.py delete --store checkpoints --ids <id> --confirm` / `python ltm/bin/ltm.py harmonize --keep-last 20 --compact --confirm`
 
 ## Workflow di inizio sessione ("INIZIO SESSIONE")
 

@@ -37,12 +37,14 @@ Estrai `ai-kit.zip` in una cartella locale (es. `C:\temp\ai-kit-dist` su Windows
   New-Item -ItemType Directory -Force "$env:USERPROFILE\.agents\skills" | Out-Null
   Copy-Item -Recurse -Force ".\ai-kit" "$env:USERPROFILE\.agents\skills\ai-kit"
   Copy-Item -Recurse -Force ".\caveman" "$env:USERPROFILE\.agents\skills\caveman"
+  Copy-Item -Recurse -Force ".\team-memory-mcp" "$env:USERPROFILE\.agents\skills\team-memory-mcp"
   ```
 - **Linux / macOS**:
   ```bash
   mkdir -p ~/.agents/skills
   cp -r ./ai-kit ~/.agents/skills/ai-kit
   cp -r ./caveman ~/.agents/skills/caveman
+  cp -r ./team-memory-mcp ~/.agents/skills/team-memory-mcp
   ```
 
 ### Opzione B — Installazione locale a un singolo progetto
@@ -95,15 +97,15 @@ Esegui il wizard interattivo (salva le scelte in `.ai-kit.json`, supporta `--yes
 
 ---
 
-## Fase 6 — Verifica il progetto configurato
+## Fase 6 — Verifica il progetto configurato (anche `--strict` per anti-divergenza)
 
 ```bash
-python "$HOME/.agents/skills/ai-kit/scripts/check_install.py" --project "<PERCORSO_PROGETTO>"
+python "$HOME/.agents/skills/ai-kit/scripts/check_install.py" --project "<PERCORSO_PROGETTO>" --strict
 ```
 
 *(Su Windows PowerShell usa `$env:USERPROFILE\.agents\skills\ai-kit\scripts\check_install.py`.)*
 
-Controlla automaticamente `AGENTS.md`, `scripts/backup.py` (`--check-old`), `.gitignore`, `docs/`, `ltm.py health`, `ltm.py validate` e `ltm.py selftest`.
+Controlla automaticamente `AGENTS.md`, `scripts/backup.py` (`--check-old`), `.gitignore`, `docs/`, `ltm.py health`/`validate`/`selftest`, `.mcp.json` e l'allineamento SHA-256 (`project_drift`).
 
 ---
 
@@ -118,6 +120,10 @@ Imposta `TEAM_MEMORY_GIT_URL` nel tuo client MCP verso il repository Git condivi
 
 - **Avvio**: scrivi `"INIZIO SESSIONE"` per caricare `ltm/runtime/`, `docs/` e attivare tutte le direttive.
 - **Chiusura**: scrivi `"FINE SESSIONE"` per aggiornare `docs/`, salvare checkpoint LTM, valutare/promuovere `tmp/` e verificare se svecchiare backup > 7 giorni.
+- **Gestione memoria LTM (Web UI, cancellazione, riarmonizzazione)**:
+  - Apri Web UI: `python ltm/bin/ltm_web.py` (`http://127.0.0.1:8765/`)
+  - Cancellazione selettiva: `python ltm/bin/ltm.py delete --store checkpoints --ids <id> --confirm`
+  - Riarmonizzazione anti-bloat/conflitti: `python ltm/bin/ltm.py harmonize --keep-last 20 --compact --confirm`
 
 ---
 

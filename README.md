@@ -42,7 +42,7 @@ Per tutti i dettagli (inclusa l'installazione locale a un singolo progetto), ved
 
 ## 2. Applicazione a un progetto nuovo o esistente
 
-1. **Esegui il wizard interattivo** sul progetto target (salva le scelte in `.ai-kit.json`, supporta `--yes` e `--dry-run`):
+1. **Esegui il wizard interattivo** sul progetto target (salva le scelte in `.ai-kit.json`, supporta `--yes`, `--dry-run` e `--team-git-url` per rollout aziendali):
    - **Windows (PowerShell)**:
      ```powershell
      python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit_setup.py" "<PERCORSO_PROGETTO>"
@@ -51,14 +51,14 @@ Per tutti i dettagli (inclusa l'installazione locale a un singolo progetto), ved
      ```bash
      python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PERCORSO_PROGETTO>"
      ```
-2. **Verifica il progetto configurato**:
+2. **Verifica conformità & anti-divergenza (`--strict`)**:
    - **Windows (PowerShell)**:
      ```powershell
-     python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\check_install.py" --project "<PERCORSO_PROGETTO>"
+     python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\check_install.py" --project "<PERCORSO_PROGETTO>" --strict
      ```
    - **Linux / macOS**:
      ```bash
-     python "$HOME/.agents/skills/ai-kit/scripts/check_install.py" --project "<PERCORSO_PROGETTO>"
+     python "$HOME/.agents/skills/ai-kit/scripts/check_install.py" --project "<PERCORSO_PROGETTO>" --strict
      ```
 3. *(Opzionale per team live)* Configura `team-memory-mcp/server.py` nel tuo client MCP puntando `TEAM_MEMORY_GIT_URL` al repository Git condiviso del team (vedi [team-memory-mcp/README.md](team-memory-mcp/README.md)).
 
@@ -77,7 +77,39 @@ Per tutti i dettagli (inclusa l'installazione locale a un singolo progetto), ved
 
 ---
 
-## 4. Struttura generata nei progetti target
+## 4. Gestione Memoria LTM (Web UI, Ricerca, Cancellazione, Riarmonizzazione)
+
+Quando la memoria LTM cresce nel tempo, puoi ispezionarla, filtrarla, eliminare voci inutili e riarmonizzarla per evitare bloat o informazioni divergenti:
+
+### Via Web UI (browser locale)
+```bash
+python ltm/bin/ltm_web.py
+# Esporta snapshot HTML statico read-only:
+python ltm/bin/ltm_web.py --export-html tmp/ltm-snapshot.html
+```
+Dalla Web UI (`http://127.0.0.1:8765/`) puoi:
+- **Cercare e filtrare** per ID, testo, file o tab (`Checkpoints`, `Open Threads`, `Sessions`, `Events`).
+- **Selezionare ed eliminare** record obsoleti con checkbox (`Elimina selezionati` + `regenerate` automatico).
+- **Rilevare conflitti & riarmonizzare** (anteprima `Dry Run` o `Applica`).
+
+### Via CLI (`ltm.py`)
+```bash
+# Ricerca testuale
+python ltm/bin/ltm.py search "<termine>"
+
+# Cancellazione selettiva (ometti --confirm per anteprima dry-run)
+python ltm/bin/ltm.py delete --store checkpoints --ids chk_000001 --confirm
+python ltm/bin/ltm.py delete --store checkpoints --match "<parola>" --confirm
+
+# Riarmonizzazione (deduplica summary identici, segnala conflitti, mantiene ultimi N, compatta)
+python ltm/bin/ltm.py harmonize --dry-run
+python ltm/bin/ltm.py harmonize --keep-last 20 --compact --confirm
+```
+Per tutti i dettagli vedi [docs/ltm-operations.md](docs/ltm-operations.md).
+
+---
+
+## 5. Struttura generata nei progetti target
 
 | File / Cartella | Scopo | Harness supportati |
 |---|---|---|
@@ -92,7 +124,7 @@ Per tutti i dettagli (inclusa l'installazione locale a un singolo progetto), ved
 
 ---
 
-## 5. Contenuto del repository & Distribuzione
+## 6. Contenuto del repository & Distribuzione
 
 ```text
 AI-KIT/
@@ -125,5 +157,6 @@ AI-KIT/
 ```bash
 python scripts/build_dist.py --sync-global
 python scripts/verify_ai_kit.py
+python -m unittest discover -s tests -v
 python team-memory-mcp/server.py --selftest
 ```

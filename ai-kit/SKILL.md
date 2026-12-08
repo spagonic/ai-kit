@@ -28,12 +28,14 @@ Run the interactive, re-runnable setup wizard (persists choices in `.ai-kit.json
 
 ```bash
 # Interactive wizard (asks all questions, loads .ai-kit.json defaults on re-run):
-python "C:\Users\carlo\.agents\skills\ai-kit\scripts\ai_kit_setup.py" "<PROJECT_PATH>"
+python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>"
 
-# Non-interactive preview / apply:
-python "C:\Users\carlo\.agents\skills\ai-kit\scripts\ai_kit_setup.py" "<PROJECT_PATH>" --yes --dry-run
-python "C:\Users\carlo\.agents\skills\ai-kit\scripts\ai_kit_setup.py" "<PROJECT_PATH>" --yes
+# Non-interactive preview / apply / team rollout:
+python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --yes --dry-run
+python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --yes --team-git-url "<GIT_URL>"
 ```
+
+*(On Windows PowerShell use `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit_setup.py`.)*
 
 ### What the script does
 1. Creates a pre-migration backup in `.ai-kit-backup/<YYYYMMDD-HHMMSS>/` (gitignored) of all existing configs, `.kiro/`, `docs/`, and `ltm/store/` before touching anything.
@@ -41,7 +43,7 @@ python "C:\Users\carlo\.agents\skills\ai-kit\scripts\ai_kit_setup.py" "<PROJECT_
 3. Migrates hybrid/legacy rules (`.cursorrules`, `.cursor/rules/`, `.windsurfrules`, `GEMINI.md`) → `docs/migrated/` without losing content (pass `--cleanup-legacy` to remove originals after migration).
 4. Initializes or updates `ltm/` to `mode: "agent-managed"` (preserves existing `ltm/store/*.jsonl` data).
 5. Scaffolds missing enterprise documentation templates in `docs/` (`architecture.md`, `decisions.md`, `lessons.md`, `runbook.md`, `glossary.md`, `security.md`, `handoffs/`, `README.md`) without overwriting existing files.
-6. Patches `.gitignore` with the `ltm/` and `.ai-kit-backup/` ignore block if missing.
+6. Patches `.gitignore` with `ltm/`, `.ai-kit-backup/`, `tmp/`, and `__pycache__/` ignore rules if missing.
 7. Creates or upgrades `AGENTS.md` (with `docs/` map, structured team rules, and Caveman Mode), `CLAUDE.md`, `.github/copilot-instructions.md`, and `docs/ltm-operations.md`.
 8. Installs `scripts/backup.py` for mandatory cross-platform pre-edit external backups (outside Git) and 7-day retention checks at session end (`"FINE SESSIONE"`).
 9. Removes `.kiro/` (already backed up and migrated).
@@ -52,10 +54,16 @@ python "C:\Users\carlo\.agents\skills\ai-kit\scripts\ai_kit_setup.py" "<PROJECT_
 Inside `<PROJECT_PATH>`:
 
 ```bash
-python "C:\Users\carlo\.agents\skills\ai-kit\scripts\check_install.py" --project "<PROJECT_PATH>"
+python "$HOME/.agents/skills/ai-kit/scripts/check_install.py" --project "<PROJECT_PATH>" --strict
 ```
 
-Expected: `Result: PASS` (`"overall": "healthy"`, `"valid": true`).
+Expected: `Result: PASS` (`"overall": "healthy"`, `"valid": true`, `"project_drift": in sync`).
+
+## LTM Web UI, Delete & Harmonize
+
+- Launch Web UI: `python ltm/bin/ltm_web.py` (search, select/delete, conflict detection, harmonize, `--export-html`).
+- Selective delete: `python ltm/bin/ltm.py delete --store checkpoints --ids <id> --confirm` (or `--match`, `--older-than-days`).
+- Harmonize: `python ltm/bin/ltm.py harmonize --keep-last 20 --compact --confirm`.
 
 ## Token Efficiency & Caveman Mode (Always Active)
 

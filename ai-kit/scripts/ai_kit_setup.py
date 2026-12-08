@@ -515,7 +515,7 @@ def render_ai_kit_block(cfg: dict[str, Any]) -> str:
         parts.append("## Memoria LTM & Documentazione Team (Driver obbligatorio)")
         parts.append("")
         if cfg.get("enable_ltm", True):
-            parts.append("- **Memoria locale personale**: `ltm/` (via `python ltm/bin/ltm.py`, vedi `docs/ltm-operations.md`).")
+            parts.append("- **Memoria locale personale**: `ltm/` (CLI `python ltm/bin/ltm.py`, Web UI `python ltm/bin/ltm_web.py`, vedi `docs/ltm-operations.md`).")
         if cfg.get("enable_enterprise_docs", True):
             parts.append("- **Documentazione condivisa di team**: `docs/` con schema strutturato fisso (vedi `docs/README.md`).")
         if cfg.get("enable_team_mcp", False):
