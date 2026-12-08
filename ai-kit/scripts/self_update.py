@@ -79,8 +79,6 @@ def fetch_remote_info(
         except Exception:
             pass
     else:
-        raw_setup_url = f"https://raw.githubusercontent.com/{repo}/{branch}/ai-kit/scripts/ai_kit_setup.py"
-        zip_url = f"https://github.com/{repo}/raw/{branch}/dist/ai-kit.zip"
         api_url = f"https://api.github.com/repos/{repo}/commits/{branch}"
         remote_sha = ""
         try:
@@ -88,6 +86,9 @@ def fetch_remote_info(
             remote_sha = str(commit_data.get("sha", ""))[:12]
         except Exception:
             pass
+        ref = remote_sha or branch
+        raw_setup_url = f"https://raw.githubusercontent.com/{repo}/{ref}/ai-kit/scripts/ai_kit_setup.py"
+        zip_url = f"https://github.com/{repo}/raw/{ref}/dist/ai-kit.zip"
 
     setup_text = http_get_bytes(raw_setup_url, token).decode("utf-8", errors="replace")
     m = re.search(r'^AI_KIT_VERSION\s*=\s*"([^"]+)"', setup_text, re.MULTILINE)
