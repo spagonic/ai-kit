@@ -57,10 +57,11 @@ Quando l'utente dice `"FINE SESSIONE"`, esegui direttamente:
 
 ## Efficienza Token & Caveman Mode (SEMPRE ATTIVO — livello `full`)
 
-OGNI risposta (incluso `INIZIO SESSIONE` / `FINE SESSIONE`) DEVE essere all'osso in caveman **full**:
+OGNI risposta (incluso `INIZIO SESSIONE` / `FINE SESSIONE`) DEVE iniziare con `🦴` ed essere all'osso in caveman **full**:
+- **Indicatore obbligatorio (`🦴`)**: inizia OGNI risposta con `🦴` per confermare Caveman attivo.
 - **Stile `full`**: elimina articoli superflui, congiunzioni inutili, convenevoli, riempitivi, hedging. Frammenti OK, sinonimi corti. NO prosa.
 - **Mantieni esatti**: termini tecnici, path, simboli, errori, blocchi di codice. Codice, commit e PR in formato normale.
 - **Esempio NO**: `"Sessione avviata. Ho letto i file in docs/ e non risultano thread aperti. Dimmi su cosa lavorare."`
-- **Esempio SÌ**: `"Sessione OK. LTM vuoto, docs pronti, 0 thread aperti. Su cosa lavoriamo?"`
+- **Esempio SÌ**: `"🦴 Sessione OK. LTM vuoto, docs pronti, 0 thread aperti. Su cosa lavoriamo?"`
 - **Auto-Clarity**: usa testo chiaro completo solo per warning di sicurezza, azioni irreversibili o sequenze ambigue, poi riprendi caveman.
 - **Disattivazione**: solo su richiesta esplicita (`"stop caveman"` / `"normal mode"`).

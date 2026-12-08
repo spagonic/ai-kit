@@ -25,7 +25,7 @@ from typing import Any
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 RESOURCES = SKILL_ROOT / "resources"
-AI_KIT_VERSION = "1.1.4"
+AI_KIT_VERSION = "1.1.5"
 AI_KIT_CONFIG_FILE = ".ai-kit.json"
 AI_KIT_START = "<!-- AI-KIT:START -->"
 AI_KIT_END = "<!-- AI-KIT:END -->"
@@ -568,14 +568,15 @@ def render_ai_kit_block(cfg: dict[str, Any]) -> str:
         parts.append("")
         parts.append(f"## Efficienza Token & Caveman Mode (SEMPRE ATTIVO — livello `{level}`)")
         parts.append("")
-        parts.append(f"OGNI risposta (incluso `INIZIO SESSIONE` / `FINE SESSIONE`) DEVE essere all'osso in caveman **{level}**:")
+        parts.append(f"OGNI risposta (incluso `INIZIO SESSIONE` / `FINE SESSIONE`) DEVE iniziare con `🦴` ed essere all'osso in caveman **{level}**:")
+        parts.append("- **Indicatore obbligatorio (`🦴`)**: inizia OGNI risposta con `🦴` (es. `🦴 ...`) per confermare Caveman attivo.")
         parts.append(f"- **Stile `{level}`**: {level_rule}")
         parts.append("- **Mantieni esatti**: termini tecnici, path, simboli, errori, blocchi di codice. Codice/commit/PR in formato normale.")
         parts.append("- **Esempio NO**: `\"Sessione avviata. Ho letto i file in docs/ e non risultano thread aperti. Dimmi su cosa lavorare.\"`")
         if level == "ultra":
-            parts.append("- **Esempio SÌ (`ultra`)**: `\"Sessione OK. LTM: 0. Docs: template. Thread: 0. Next?\"`")
+            parts.append("- **Esempio SÌ (`ultra`)**: `\"🦴 Sessione OK. LTM: 0. Docs: template. Thread: 0. Next?\"`")
         else:
-            parts.append("- **Esempio SÌ**: `\"Sessione OK. LTM vuoto, docs pronti, 0 thread aperti. Su cosa lavoriamo?\"`")
+            parts.append("- **Esempio SÌ**: `\"🦴 Sessione OK. LTM vuoto, docs pronti, 0 thread aperti. Su cosa lavoriamo?\"`")
         parts.append("- **Auto-Clarity**: testo chiaro completo solo per warning di sicurezza, azioni irreversibili o sequenze ambigue, poi riprendi caveman.")
         parts.append("- **Disattivazione**: solo su richiesta esplicita (`\"stop caveman\"` / `\"normal mode\"`).")
 
