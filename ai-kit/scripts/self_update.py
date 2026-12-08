@@ -188,7 +188,10 @@ def apply_update(skills_root: Path, zip_url: str, remote_version: str, remote_sh
 def upgrade_projects(skills_root: Path, projects: list[Path], scan_dir: Path | None) -> list[dict[str, Any]]:
     targets: list[Path] = [p.expanduser().resolve() for p in projects if p.expanduser().is_dir()]
     if scan_dir and scan_dir.expanduser().is_dir():
-        for child in sorted(scan_dir.expanduser().resolve().iterdir(), key=lambda x: x.name.lower()):
+        resolved_scan = scan_dir.expanduser().resolve()
+        if (resolved_scan / ".ai-kit.json").is_file() and resolved_scan not in targets:
+            targets.append(resolved_scan)
+        for child in sorted(resolved_scan.iterdir(), key=lambda x: x.name.lower()):
             if child.is_dir() and (child / ".ai-kit.json").is_file() and child not in targets:
                 targets.append(child)
 
