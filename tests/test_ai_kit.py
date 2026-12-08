@@ -241,6 +241,29 @@ class AIKitEnterpriseTests(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
 
+    def test_05_global_skills_install_and_check_with_mcp(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="aikit-install-") as tmp:
+            tmp_path = Path(tmp)
+            skills_root = tmp_path / ".agents" / "skills"
+            skills_root.mkdir(parents=True)
+            for name in ("ai-kit", "caveman", "team-memory-mcp"):
+                shutil.copytree(ROOT / name, skills_root / name)
+
+            chk = subprocess.run(
+                [
+                    sys.executable,
+                    str(skills_root / "ai-kit" / "scripts" / "check_install.py"),
+                    "--skills-root",
+                    str(skills_root),
+                    "--with-mcp",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk.returncode, 0, chk.stdout + chk.stderr)
+            self.assertIn("Result: PASS", chk.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

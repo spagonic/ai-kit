@@ -12,19 +12,27 @@ Kit completo, **zero-dipendenze** (Python 3.10+ stdlib), per rendere qualsiasi p
 
 > **Prerequisiti**: Python 3.10+ e Git nel `PATH` (nessuna dipendenza esterna: tutto usa la stdlib Python).
 
-1. **Scarica AI-KIT**: clona questo repository (`git clone https://github.com/spagonic/ai-kit.git`) oppure estrai `dist/ai-kit.zip`.
-2. **Installa le skill globali (`ai-kit` + `caveman`)**:
+1. **Scarica AI-KIT ed entra nella cartella**: clona questo repository oppure estrai `dist/ai-kit.zip`:
+   - **Da Git (PowerShell / Bash)**:
+     ```bash
+     git clone https://github.com/spagonic/ai-kit.git
+     cd ai-kit
+     ```
+   - **Da ZIP**: estrai `dist/ai-kit.zip` in una cartella (es. `C:\temp\ai-kit-dist`) ed entra in quella cartella (`cd C:\temp\ai-kit-dist`).
+2. **Installa le skill globali (`ai-kit` + `caveman` + `team-memory-mcp`)** *(esegui dalla cartella `ai-kit` appena aperta)*:
    - **Windows (PowerShell)**:
      ```powershell
      New-Item -ItemType Directory -Force "$env:USERPROFILE\.agents\skills" | Out-Null
      Copy-Item -Recurse -Force ".\ai-kit" "$env:USERPROFILE\.agents\skills\ai-kit"
      Copy-Item -Recurse -Force ".\caveman" "$env:USERPROFILE\.agents\skills\caveman"
+     Copy-Item -Recurse -Force ".\team-memory-mcp" "$env:USERPROFILE\.agents\skills\team-memory-mcp"
      ```
    - **Linux / macOS**:
      ```bash
      mkdir -p ~/.agents/skills
      cp -r ./ai-kit ~/.agents/skills/ai-kit
      cp -r ./caveman ~/.agents/skills/caveman
+     cp -r ./team-memory-mcp ~/.agents/skills/team-memory-mcp
      ```
 3. **Verifica che tutto sia installato correttamente**:
    - **Windows (PowerShell)**:

@@ -11,7 +11,16 @@ Guida operativa per installare **AI-KIT** (`ai-kit` + `caveman` + `team-memory-m
 
 ---
 
-## Fase 2 — Estrai il pacchetto `ai-kit.zip`
+## Fase 2 — Scarica AI-KIT ed entra nella cartella
+
+### Opzione 1 — Da Git (consigliata)
+
+```bash
+git clone https://github.com/spagonic/ai-kit.git
+cd ai-kit
+```
+
+### Opzione 2 — Da pacchetto `ai-kit.zip`
 
 Estrai `ai-kit.zip` in una cartella locale (es. `C:\temp\ai-kit-dist` su Windows o `~/ai-kit-dist` su Linux/macOS):
 
@@ -25,6 +34,8 @@ Estrai `ai-kit.zip` in una cartella locale (es. `C:\temp\ai-kit-dist` su Windows
   unzip -q ai-kit.zip -d ~/ai-kit-dist
   cd ~/ai-kit-dist
   ```
+
+> **Importante**: i comandi della Fase 3 devono essere eseguiti **dentro** la cartella `ai-kit` (o `ai-kit-dist`), dove sono presenti le sottocartelle `ai-kit\`, `caveman\` e `team-memory-mcp\`.
 
 ---
 
