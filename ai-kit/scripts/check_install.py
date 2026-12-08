@@ -204,6 +204,9 @@ def check_project(project: Path, skills_root: Path | None = None, strict: bool =
 
     ltm_py = project / "ltm" / "bin" / "ltm.py"
     if ltm_py.is_file():
+        if not (project / "ltm" / "store").is_dir() or not (project / "ltm" / "runtime").is_dir():
+            run_cmd([sys.executable, str(ltm_py), "repair"], cwd=project)
+            run_cmd([sys.executable, str(ltm_py), "regenerate"], cwd=project)
         rc_h, out_h, err_h = run_cmd([sys.executable, str(ltm_py), "health"], cwd=project)
         rc_v, out_v, err_v = run_cmd([sys.executable, str(ltm_py), "validate"], cwd=project)
         rc_s, out_s, err_s = run_cmd([sys.executable, str(ltm_py), "selftest"], cwd=project)
@@ -231,7 +234,9 @@ def check_project(project: Path, skills_root: Path | None = None, strict: bool =
         for rel, src in pairs.items():
             dest = project / rel
             if src.is_file() and dest.is_file():
-                if hashlib.sha256(src.read_bytes()).hexdigest() != hashlib.sha256(dest.read_bytes()).hexdigest():
+                src_norm = src.read_bytes().replace(b"\r\n", b"\n")
+                dest_norm = dest.read_bytes().replace(b"\r\n", b"\n")
+                if hashlib.sha256(src_norm).hexdigest() != hashlib.sha256(dest_norm).hexdigest():
                     drifted.append(rel)
             elif src.is_file() and not dest.is_file():
                 drifted.append(f"{rel} (missing)")

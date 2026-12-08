@@ -160,9 +160,10 @@ class GitMemoryBackend:
     def sync_pull(self) -> None:
         self.ensure_repo()
         if self._remote_has_branch():
+            self._run_git("clean", "-fd", check=False)
             self._run_git("pull", "--rebase", "origin", self.branch)
 
-    def ensure_base_files(self) -> None:
+    def ensure_base_files(self) -> list[str]:
         root = self.docs_root
         root.mkdir(parents=True, exist_ok=True)
         (root / "handoffs").mkdir(exist_ok=True)
@@ -183,10 +184,13 @@ class GitMemoryBackend:
             "security.md": "# Security & Compliance Guidelines\n\n## 1. Gestione Segreti\n",
             "handoffs/README.md": "# Team Handoffs\n\nPer-author/per-task handoff records (`YYYY-MM-DD-<author>-<topic>.md`).\n",
         }
+        created: list[str] = []
         for rel, content in defaults.items():
             p = root / rel
             if not p.exists():
                 p.write_text(content, encoding="utf-8")
+                created.append(str(p.relative_to(self.cache_dir)).replace("\\", "/"))
+        return created
 
     def commit_and_push(self, rel_paths: list[str], message: str) -> str:
         """Stage paths, commit, and push with rebase retry for concurrent team writes."""
@@ -290,7 +294,7 @@ class GitMemoryBackend:
         author: str | None = None,
     ) -> dict[str, Any]:
         self.sync_pull()
-        self.ensure_base_files()
+        created = self.ensure_base_files()
         root = self.docs_root
         dec_file = root / "decisions.md"
         text = dec_file.read_text(encoding="utf-8", errors="replace")
@@ -324,7 +328,7 @@ class GitMemoryBackend:
 
         dec_file.write_text(text, encoding="utf-8")
         rel = str(dec_file.relative_to(self.cache_dir)).replace("\\", "/")
-        sha = self.commit_and_push([rel], f"docs(adr): add {adr_id} - {safe_title[:60]}")
+        sha = self.commit_and_push(list(dict.fromkeys([*created, rel])), f"docs(adr): add {adr_id} - {safe_title[:60]}")
         return {"id": adr_id, "file": rel, "commit": sha}
 
     def record_lesson(
@@ -337,7 +341,7 @@ class GitMemoryBackend:
         author: str | None = None,
     ) -> dict[str, Any]:
         self.sync_pull()
-        self.ensure_base_files()
+        created = self.ensure_base_files()
         root = self.docs_root
         les_file = root / "lessons.md"
         text = les_file.read_text(encoding="utf-8", errors="replace")
@@ -355,7 +359,7 @@ class GitMemoryBackend:
         )
         les_file.write_text(text.rstrip() + "\n" + entry, encoding="utf-8")
         rel = str(les_file.relative_to(self.cache_dir)).replace("\\", "/")
-        sha = self.commit_and_push([rel], f"docs(lesson): {safe_title[:60]}")
+        sha = self.commit_and_push(list(dict.fromkeys([*created, rel])), f"docs(lesson): {safe_title[:60]}")
         return {"title": safe_title, "file": rel, "commit": sha}
 
     def publish_handoff(
@@ -369,7 +373,7 @@ class GitMemoryBackend:
         author: str | None = None,
     ) -> dict[str, Any]:
         self.sync_pull()
-        self.ensure_base_files()
+        created = self.ensure_base_files()
         root = self.docs_root
         handoffs_dir = root / "handoffs"
         handoffs_dir.mkdir(exist_ok=True)
@@ -410,7 +414,7 @@ class GitMemoryBackend:
         )
         target.write_text(content, encoding="utf-8")
         rel = str(target.relative_to(self.cache_dir)).replace("\\", "/")
-        sha = self.commit_and_push([rel], f"docs(handoff): {safe_title[:60]}")
+        sha = self.commit_and_push(list(dict.fromkeys([*created, rel])), f"docs(handoff): {safe_title[:60]}")
         return {"file": rel, "commit": sha}
 
     def sync_to_project_docs(self, project_path: str, dry_run: bool = False) -> dict[str, Any]:
