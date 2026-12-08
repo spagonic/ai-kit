@@ -23,15 +23,28 @@
 - `active-context.json`: max 8KB (preferred 2KB).
 - Never inject raw ledger files into context.
 
-## Maintenance
+## Web UI & Maintenance
 
-- Health: `python ltm/bin/ltm.py health`
-- Validate: `python ltm/bin/ltm.py validate`
-- Repair: `python ltm/bin/ltm.py repair`
-- Purge last: `python ltm/bin/ltm.py purge-last --confirm`
-- Purge all: `python ltm/bin/ltm.py purge-all --confirm`
-- Teardown: `python ltm/bin/ltm.py teardown --confirm`
-- Selftest: `python ltm/bin/ltm.py selftest`
+- **Web UI (interrogazione, selezione, cancellazione, riarmonizzazione)**:
+  - Avvia server locale: `python ltm/bin/ltm_web.py` (`http://127.0.0.1:8765`, `--port`, `--no-browser`)
+  - Esporta snapshot HTML statico read-only: `python ltm/bin/ltm_web.py --export-html tmp/ltm-snapshot.html`
+- **Cancellazione selettiva** (default dry-run, aggiungi `--confirm` per applicare):
+  - Per ID: `python ltm/bin/ltm.py delete --store checkpoints --ids chk_000001 chk_000002 --confirm`
+  - Per parola chiave o età: `python ltm/bin/ltm.py delete --store checkpoints --match "<termine>" --confirm` oppure `--older-than-days 30 --confirm`
+  - Ultima sessione: `python ltm/bin/ltm.py purge-last --confirm`
+- **Riarmonizzazione (anti-bloat, anti-divergenza, anti-conflitti)**:
+  - Anteprima: `python ltm/bin/ltm.py harmonize --dry-run`
+  - Applica (deduplica summary identici, mantiene gli ultimi `N` checkpoint, segnala conflitti sugli stessi file, compatta eventi e rigenera `last-recall.md` / `active-context.json`):
+    `python ltm/bin/ltm.py harmonize --keep-last 20 --compact --confirm`
+  - Aggiungi `--resolve-threads --stale-days 14` per chiudere thread aperti inattivi.
+- **Altre operazioni**:
+  - Health: `python ltm/bin/ltm.py health`
+  - Validate: `python ltm/bin/ltm.py validate`
+  - Repair: `python ltm/bin/ltm.py repair`
+  - Compact events: `python ltm/bin/ltm.py compact --confirm`
+  - Purge all: `python ltm/bin/ltm.py purge-all --confirm`
+  - Teardown: `python ltm/bin/ltm.py teardown --confirm`
+  - Selftest: `python ltm/bin/ltm.py selftest`
 
 Read `python_cmd` from `ltm/config.json`.
 

@@ -645,6 +645,9 @@ def cmd_regenerate(args):
     if sessions:
         s = sessions[-1]
         lines.append(f"- {s.get('summary', 'No summary')} (session {s.get('session_id', '?')})")
+    elif chks:
+        c = chks[-1]
+        lines.append(f"- {c.get('summary', 'No summary')} ({c.get('id', '?')})")
     if recent_files:
         lines.append(f"- Recent files: {', '.join(recent_files[:5])}")
     lines.append("\n## Open threads")
@@ -712,6 +715,143 @@ def cmd_checkpoint(args):
             if not existing:
                 _append_jsonl(THREADS, {"thread_id": tid, "ts_opened": _now(), "summary": "", "status": "open", "linked_files": [], "last_touched": _now()})
     _out({"checkpoint_id": record["id"]})
+
+# ── delete / harmonize ───────────────────────────────────────────────────────
+
+_STORE_FILES = {
+    "checkpoints": (CHECKPOINTS, "id"),
+    "threads": (THREADS, "thread_id"),
+    "sessions": (SESSIONS, "session_id"),
+    "events": (EVENTS, "id"),
+}
+
+def _record_key(rec: dict, id_field: str) -> str:
+    return str(rec.get(id_field) or rec.get("id") or rec.get("thread_id") or rec.get("session_id") or "")
+
+def _norm_text(text: str) -> str:
+    return re.sub(r"\s+", " ", (text or "").strip().lower())
+
+def _file_sig(files: list) -> tuple:
+    return tuple(sorted(str(f).strip().lower() for f in (files or []) if str(f).strip()))
+
+def cmd_delete(args):
+    store_name = args.store
+    path, id_field = _STORE_FILES[store_name]
+    records = _read_jsonl(path)
+    target_ids = set(args.ids or [])
+    cutoff = None
+    if args.older_than_days is not None:
+        cutoff = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=args.older_than_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    match_kw = (args.match or "").strip().lower()
+
+    if not target_ids and cutoff is None and not match_kw:
+        _out({"error": "specify --ids, --older-than-days, or --match"})
+        return
+
+    kept = []
+    removed = []
+    for rec in records:
+        rid = _record_key(rec, id_field)
+        ts = str(rec.get("ts") or rec.get("ts_opened") or rec.get("ts_start") or "")
+        hit_id = bool(target_ids and rid in target_ids)
+        hit_age = bool(cutoff and ts and ts < cutoff)
+        hit_match = bool(match_kw and match_kw in json.dumps(rec, ensure_ascii=False).lower())
+        if hit_id or hit_age or hit_match:
+            removed.append(rid or ts or "record")
+        else:
+            kept.append(rec)
+
+    plan = {"store": store_name, "total": len(records), "to_remove": len(removed), "remaining": len(kept), "removed_ids": removed}
+    if not args.confirm:
+        _out({"dry_run": True, "plan": plan})
+        return
+    _write_jsonl(path, kept)
+    cmd_regenerate(args)
+    _out({"deleted": plan})
+
+def analyze_harmonize(keep_last: int = 20, dedupe: bool = True, resolve_threads: bool = False, stale_days: int = 14) -> dict:
+    chks = _read_jsonl(CHECKPOINTS)
+    threads = _read_jsonl(THREADS)
+    events = _read_jsonl(EVENTS)
+
+    seen_summaries: dict[str, int] = {}
+    dup_indices: set[int] = set()
+    for idx, c in enumerate(chks):
+        norm = _norm_text(c.get("summary", ""))
+        if dedupe and norm:
+            if norm in seen_summaries:
+                dup_indices.add(seen_summaries[norm])  # drop older duplicate
+            seen_summaries[norm] = idx
+
+    # Detect divergent/conflicting checkpoints (same file signature, different summaries)
+    sig_groups: dict[tuple, list[dict]] = {}
+    for idx, c in enumerate(chks):
+        if idx in dup_indices:
+            continue
+        sig = _file_sig(c.get("changed_files", []))
+        if sig:
+            sig_groups.setdefault(sig, []).append(c)
+    conflicts = []
+    for sig, group in sig_groups.items():
+        if len(group) > 1:
+            conflicts.append({
+                "files": list(sig),
+                "count": len(group),
+                "ids": [g.get("id") for g in group],
+                "latest_id": group[-1].get("id"),
+            })
+
+    non_dup = [c for idx, c in enumerate(chks) if idx not in dup_indices]
+    trimmed_for_limit = []
+    if keep_last > 0 and len(non_dup) > keep_last:
+        trimmed_for_limit = [c.get("id") for c in non_dup[:-keep_last]]
+        kept_chks = non_dup[-keep_last:]
+    else:
+        kept_chks = non_dup
+
+    cutoff_threads = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=stale_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    stale_thread_ids = []
+    updated_threads = []
+    for t in threads:
+        t_copy = dict(t)
+        touched = str(t_copy.get("last_touched") or t_copy.get("ts_opened") or "")
+        if t_copy.get("status") == "open" and touched and touched < cutoff_threads:
+            stale_thread_ids.append(t_copy.get("thread_id"))
+            if resolve_threads:
+                t_copy["status"] = "closed"
+        updated_threads.append(t_copy)
+
+    return {
+        "total_checkpoints": len(chks),
+        "duplicate_ids": [chks[i].get("id") for i in sorted(dup_indices)],
+        "trimmed_old_ids": trimmed_for_limit,
+        "kept_checkpoints_count": len(kept_chks),
+        "conflicts": conflicts,
+        "stale_thread_ids": stale_thread_ids,
+        "total_events": len(events),
+        "_kept_chks": kept_chks,
+        "_updated_threads": updated_threads,
+    }
+
+def cmd_harmonize(args):
+    analysis = analyze_harmonize(
+        keep_last=args.keep_last,
+        dedupe=not args.no_dedupe,
+        resolve_threads=args.resolve_threads,
+        stale_days=args.stale_days,
+    )
+    kept_chks = analysis.pop("_kept_chks")
+    updated_threads = analysis.pop("_updated_threads")
+    if not args.confirm:
+        _out({"dry_run": True, "plan": analysis})
+        return
+    _write_jsonl(CHECKPOINTS, kept_chks)
+    if args.resolve_threads:
+        _write_jsonl(THREADS, updated_threads)
+    if args.compact:
+        _inline_compact(_load_config())
+    cmd_regenerate(args)
+    _out({"harmonized": analysis, "compacted": bool(args.compact)})
 
 # ── purge / teardown ─────────────────────────────────────────────────────────
 
@@ -986,6 +1126,23 @@ def main():
     ckp.add_argument("--summary", default=None)
     ckp.add_argument("--files", default=None)
     ckp.add_argument("--from-json", default=None)
+    # delete
+    dlp = sub.add_parser("delete")
+    dlp.add_argument("--store", choices=["checkpoints", "threads", "sessions", "events"], default="checkpoints")
+    dlp.add_argument("--ids", nargs="*", default=[])
+    dlp.add_argument("--older-than-days", type=int, default=None)
+    dlp.add_argument("--match", default=None)
+    dlp.add_argument("--confirm", action="store_true")
+    dlp.add_argument("--dry-run", action="store_true")
+    # harmonize
+    hzp = sub.add_parser("harmonize")
+    hzp.add_argument("--keep-last", type=int, default=20)
+    hzp.add_argument("--no-dedupe", action="store_true")
+    hzp.add_argument("--resolve-threads", action="store_true")
+    hzp.add_argument("--stale-days", type=int, default=14)
+    hzp.add_argument("--compact", action="store_true")
+    hzp.add_argument("--confirm", action="store_true")
+    hzp.add_argument("--dry-run", action="store_true")
     # purge-last
     plp = sub.add_parser("purge-last")
     plp.add_argument("--confirm", action="store_true")
@@ -1011,7 +1168,8 @@ def main():
         "search": cmd_search, "checkpoints": cmd_checkpoints, "threads": cmd_threads,
         "show": cmd_show, "decisions": cmd_decisions, "health": cmd_health,
         "validate": cmd_validate, "repair": cmd_repair, "regenerate": cmd_regenerate,
-        "compact": cmd_compact, "checkpoint": cmd_checkpoint, "purge-last": cmd_purge_last,
+        "compact": cmd_compact, "checkpoint": cmd_checkpoint, "delete": cmd_delete,
+        "harmonize": cmd_harmonize, "purge-last": cmd_purge_last,
         "purge-all": cmd_purge_all, "teardown": cmd_teardown, "selftest": cmd_selftest,
     }
     try:

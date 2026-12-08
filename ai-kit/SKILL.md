@@ -17,7 +17,7 @@ This skill standardizes any project so it works identically across **Antigravity
 - `CLAUDE.md`: `@AGENTS.md` wrapper for Claude Code.
 - `.github/copilot-instructions.md`: Pointer to `AGENTS.md` for GitHub Copilot.
 - `docs/`: Enterprise documentation structure (`README.md`, `architecture.md`, `decisions.md`, `lessons.md`, `runbook.md`, `glossary.md`, `security.md`, `handoffs/`, `ltm-operations.md`), plus migrated steering docs (without `.kiro` frontmatter) and `docs/specs/` (if specs existed).
-- `ltm/`: Standalone `stdlib-only` Python LTM (`ltm/bin/ltm.py`, `mode: "agent-managed"` in `ltm/config.json`).
+- `ltm/`: Standalone `stdlib-only` Python LTM (`ltm/bin/ltm.py`, Web UI `ltm/bin/ltm_web.py`, `mode: "agent-managed"` in `ltm/config.json`).
 - `scripts/backup.py`: Cross-platform external pre-edit backup script (stored outside Git in `~/.ai-kit-backups/<project>/`) with 7-day retention check (`--check-old`, `--prune`).
 - `.gitignore`: Includes `ltm/` local-private ignore block, `.ai-kit-backup/`, and `tmp/` (for temporary engineered scripts).
 - No `.kiro/` directory.

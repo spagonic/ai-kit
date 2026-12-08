@@ -1,0 +1,488 @@
+#!/usr/bin/env python3
+"""ltm_web.py — Zero-dependency Web UI for AI-KIT Local Long-Term Memory (LTM).
+
+Serves an interactive HTML dashboard on http://127.0.0.1:<port> to:
+  - Search, filter, and inspect checkpoints, open threads, sessions, and events
+  - Select and delete unwanted/obsolete records (with auto-regenerate)
+  - Detect duplicates, bloat, and divergent/conflicting checkpoints
+  - Harmonize & compact LTM in one click (dry-run preview or apply)
+  - Optionally export a self-contained read-only HTML snapshot (--export-html)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import webbrowser
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+
+HTML_TEMPLATE = r"""<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI-KIT LTM Explorer &amp; Harmonizer</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --panel-2: #0b1220; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e;
+    --warn: #f59e0b; --danger: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: var(--panel-2); }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: .2px; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #1e293b; border: 1px solid var(--border); }
+  .badge.ok { color: var(--ok); border-color: rgba(34,197,94,.4); }
+  .badge.warn { color: var(--warn); border-color: rgba(245,158,11,.4); }
+  main { max-width: 1260px; margin: 0 auto; padding: 20px; display: grid; gap: 16px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .stat .label { font-size: 12px; color: var(--muted); }
+  .stat .val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  input[type="text"], input[type="number"], select {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 12px; font-size: 14px;
+  }
+  input[type="text"] { flex: 1 1 260px; }
+  button {
+    background: #0284c7; color: #fff; border: none; border-radius: 8px; padding: 8px 14px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  button.secondary { background: #334155; }
+  button.warn { background: #d97706; }
+  button.danger { background: #dc2626; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+  .tab.active { color: #fff; border-color: var(--accent); background: rgba(56,189,248,.14); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  .pill { display: inline-block; padding: 2px 7px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--border); font-size: 11px; margin: 2px 4px 2px 0; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  pre { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow: auto; max-height: 280px; font-size: 12px; margin: 0; white-space: pre-wrap; }
+  .msg { padding: 10px 12px; border-radius: 8px; background: rgba(56,189,248,.12); border: 1px solid rgba(56,189,248,.35); font-size: 13px; margin-bottom: 10px; display: none; }
+  .msg.show { display: block; }
+  .muted { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>AI-KIT LTM Explorer &amp; Harmonizer</h1>
+    <div class="muted" id="projPath"></div>
+  </div>
+  <div id="healthBadges"></div>
+</header>
+<main>
+  <div id="statusMsg" class="msg"></div>
+  <section class="stats" id="statsBar"></section>
+
+  <section class="card">
+    <div class="tabs" id="storeTabs">
+      <button class="tab active" data-store="checkpoints">Checkpoints</button>
+      <button class="tab" data-store="threads">Open Threads</button>
+      <button class="tab" data-store="sessions">Sessions</button>
+      <button class="tab" data-store="events">Events</button>
+    </div>
+    <div class="toolbar">
+      <input type="text" id="searchBox" placeholder="Cerca per ID, summary, file, decisioni, tag...">
+      <button class="secondary" id="selectAllBtn">Seleziona filtrati</button>
+      <button class="secondary" id="clearSelBtn">Deseleziona</button>
+      <button class="danger" id="deleteBtn" disabled>Elimina selezionati (0)</button>
+    </div>
+    <div style="overflow:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:32px;"></th>
+            <th style="width:120px;">ID</th>
+            <th style="width:170px;">Timestamp</th>
+            <th>Contenuto</th>
+            <th style="width:240px;">File / Dettagli</th>
+          </tr>
+        </thead>
+        <tbody id="recordsBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <h3 style="margin-top:0;">Riarmonizzazione &amp; Conflitti</h3>
+      <p class="muted">Rileva duplicati, checkpoint divergenti sugli stessi file e limita lo storico attivo per evitare sovraccarico di contesto.</p>
+      <div class="toolbar">
+        <label class="muted">Keep last: <input type="number" id="keepLast" value="20" min="1" max="200" style="width:76px;"></label>
+        <label class="muted"><input type="checkbox" id="resolveThreads"> Chiudi thread &gt;14gg</label>
+        <label class="muted"><input type="checkbox" id="compactEvents" checked> Compact events</label>
+      </div>
+      <div class="toolbar">
+        <button class="secondary" id="previewHarmBtn">Anteprima (Dry Run)</button>
+        <button class="warn" id="applyHarmBtn">Applica Riarmonizzazione</button>
+      </div>
+      <pre id="harmonizeOut">Caricamento analisi...</pre>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">Contesto Attivo (<code>last-recall.md</code>)</h3>
+      <p class="muted">Ciò che ogni agente AI carica automaticamente a inizio sessione.</p>
+      <pre id="lastRecallPre"></pre>
+    </div>
+  </section>
+</main>
+
+<script>
+const STATIC_DATA = __STATIC_DATA__;
+let STATE = null;
+let CURRENT_STORE = "checkpoints";
+const SELECTED = new Set();
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+}
+
+function showMsg(text) {
+  const el = document.getElementById("statusMsg");
+  el.textContent = text;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 6000);
+}
+
+function recordId(store, r) {
+  if (store === "threads") return r.thread_id || r.id || "";
+  if (store === "sessions") return r.session_id || r.id || "";
+  return r.id || "";
+}
+
+function filteredRecords() {
+  if (!STATE) return [];
+  const q = document.getElementById("searchBox").value.trim().toLowerCase();
+  const list = STATE.stores[CURRENT_STORE] || [];
+  if (!q) return [...list].reverse();
+  return [...list].reverse().filter(r => JSON.stringify(r).toLowerCase().includes(q));
+}
+
+function renderStats() {
+  const s = STATE.stores;
+  const h = STATE.health || {};
+  const sem = (h.semantic_coverage || {}).status || "unknown";
+  document.getElementById("projPath").textContent = STATE.project_root + (STATIC_DATA ? " (snapshot statico read-only)" : "");
+  document.getElementById("healthBadges").innerHTML =
+    `<span class="badge ${h.overall === 'healthy' ? 'ok' : 'warn'}">overall: ${esc(h.overall || 'unknown')}</span> ` +
+    `<span class="badge ${sem === 'pass' ? 'ok' : 'warn'}">semantic: ${esc(sem)}</span>`;
+  document.getElementById("statsBar").innerHTML = [
+    ["Checkpoints", s.checkpoints.length],
+    ["Open Threads", s.threads.filter(t => t.status === "open").length + " / " + s.threads.length],
+    ["Sessions", s.sessions.length],
+    ["Events", s.events.length],
+    ["Conflitti rilevati", (STATE.harmonize_preview.conflicts || []).length],
+  ].map(([k, v]) => `<div class="stat"><div class="label">${esc(k)}</div><div class="val">${esc(v)}</div></div>`).join("");
+  document.getElementById("lastRecallPre").textContent = STATE.last_recall || "(vuoto)";
+  document.getElementById("harmonizeOut").textContent = JSON.stringify(STATE.harmonize_preview, null, 2);
+}
+
+function renderTable() {
+  const rows = filteredRecords();
+  const tbody = document.getElementById("recordsBody");
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="muted">Nessun record trovato.</td></tr>`;
+    updateDeleteBtn();
+    return;
+  }
+  tbody.innerHTML = rows.map(r => {
+    const id = recordId(CURRENT_STORE, r);
+    const ts = r.ts || r.ts_opened || r.ts_start || "";
+    const text = r.summary || r.detail || r.action || JSON.stringify(r);
+    const files = (r.changed_files || r.linked_files || []).map(f => `<span class="pill mono">${esc(f)}</span>`).join("");
+    const extra = r.status ? `<span class="pill">${esc(r.status)}</span>` : "";
+    const checked = SELECTED.has(id) ? "checked" : "";
+    const disabled = STATIC_DATA ? "disabled" : "";
+    return `<tr>
+      <td><input type="checkbox" class="rowChk" data-id="${esc(id)}" ${checked} ${disabled}></td>
+      <td class="mono">${esc(id)}</td>
+      <td class="mono muted">${esc(ts)}</td>
+      <td>${esc(text)}</td>
+      <td>${extra}${files}</td>
+    </tr>`;
+  }).join("");
+  document.querySelectorAll(".rowChk").forEach(cb => {
+    cb.addEventListener("change", e => {
+      const id = e.target.dataset.id;
+      if (e.target.checked) SELECTED.add(id); else SELECTED.delete(id);
+      updateDeleteBtn();
+    });
+  });
+  updateDeleteBtn();
+}
+
+function updateDeleteBtn() {
+  const btn = document.getElementById("deleteBtn");
+  btn.textContent = `Elimina selezionati (${SELECTED.size})`;
+  btn.disabled = Boolean(STATIC_DATA) || SELECTED.size === 0;
+}
+
+async function loadState() {
+  if (STATIC_DATA) {
+    STATE = STATIC_DATA;
+    document.getElementById("previewHarmBtn").disabled = true;
+    document.getElementById("applyHarmBtn").disabled = true;
+  } else {
+    const res = await fetch("/api/state");
+    STATE = await res.json();
+  }
+  renderStats();
+  renderTable();
+}
+
+async function postJson(url, payload) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(payload),
+  });
+  return await res.json();
+}
+
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    CURRENT_STORE = btn.dataset.store;
+    SELECTED.clear();
+    renderTable();
+  });
+});
+
+document.getElementById("searchBox").addEventListener("input", renderTable);
+
+document.getElementById("selectAllBtn").addEventListener("click", () => {
+  filteredRecords().forEach(r => {
+    const id = recordId(CURRENT_STORE, r);
+    if (id) SELECTED.add(id);
+  });
+  renderTable();
+});
+
+document.getElementById("clearSelBtn").addEventListener("click", () => {
+  SELECTED.clear();
+  renderTable();
+});
+
+document.getElementById("deleteBtn").addEventListener("click", async () => {
+  if (!SELECTED.size) return;
+  if (!confirm(`Eliminare ${SELECTED.size} record da "${CURRENT_STORE}" e rigenerare il runtime?`)) return;
+  const resp = await postJson("/api/delete", {store: CURRENT_STORE, ids: [...SELECTED]});
+  SELECTED.clear();
+  showMsg("Eliminati: " + JSON.stringify(resp.deleted || resp));
+  await loadState();
+});
+
+async function runHarmonize(confirmApply) {
+  const payload = {
+    keep_last: parseInt(document.getElementById("keepLast").value || "20", 10),
+    resolve_threads: document.getElementById("resolveThreads").checked,
+    compact: document.getElementById("compactEvents").checked,
+    confirm: confirmApply,
+  };
+  if (confirmApply && !confirm("Applicare riarmonizzazione su LTM e rigenerare il runtime?")) return;
+  const resp = await postJson("/api/harmonize", payload);
+  document.getElementById("harmonizeOut").textContent = JSON.stringify(resp, null, 2);
+  if (confirmApply) {
+    showMsg("Riarmonizzazione completata.");
+    await loadState();
+  }
+}
+
+document.getElementById("previewHarmBtn").addEventListener("click", () => runHarmonize(false));
+document.getElementById("applyHarmBtn").addEventListener("click", () => runHarmonize(true));
+
+loadState();
+</script>
+</body>
+</html>
+"""
+
+
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    if not path.is_file():
+        return []
+    items: list[dict[str, Any]] = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            items.append(json.loads(line))
+        except json.JSONDecodeError:
+            pass
+    return items
+
+
+def run_ltm(project_root: Path, *args: str) -> dict[str, Any]:
+    ltm_py = project_root / "ltm" / "bin" / "ltm.py"
+    proc = subprocess.run(
+        [sys.executable, str(ltm_py), *args],
+        cwd=str(project_root),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    out = proc.stdout.strip() or proc.stderr.strip()
+    for line in reversed(out.splitlines()):
+        line = line.strip()
+        if line.startswith("{") and line.endswith("}"):
+            try:
+                return json.loads(line)
+            except json.JSONDecodeError:
+                pass
+    return {"rc": proc.returncode, "output": out}
+
+
+def collect_state(project_root: Path) -> dict[str, Any]:
+    store = project_root / "ltm" / "store"
+    runtime = project_root / "ltm" / "runtime"
+    harm = run_ltm(project_root, "harmonize", "--dry-run")
+    health = run_ltm(project_root, "health")
+    last_recall = (runtime / "last-recall.md").read_text(encoding="utf-8", errors="replace") if (runtime / "last-recall.md").is_file() else ""
+    return {
+        "project_root": str(project_root),
+        "stores": {
+            "checkpoints": read_jsonl(store / "checkpoints.jsonl"),
+            "threads": read_jsonl(store / "open_threads.jsonl"),
+            "sessions": read_jsonl(store / "sessions.jsonl"),
+            "events": read_jsonl(store / "events.jsonl"),
+        },
+        "health": health,
+        "harmonize_preview": harm.get("plan", harm),
+        "last_recall": last_recall,
+    }
+
+
+def render_html(static_data: dict[str, Any] | None = None) -> str:
+    payload = json.dumps(static_data, ensure_ascii=False) if static_data is not None else "null"
+    return HTML_TEMPLATE.replace("__STATIC_DATA__", payload)
+
+
+def make_handler(project_root: Path):
+    class Handler(BaseHTTPRequestHandler):
+        def _send_json(self, data: Any, status: int = 200) -> None:
+            raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _send_html(self, html: str) -> None:
+            raw = html.encode("utf-8")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_GET(self) -> None:
+            path = urlparse(self.path).path
+            if path in ("/", "/index.html"):
+                self._send_html(render_html(None))
+            elif path == "/api/state":
+                self._send_json(collect_state(project_root))
+            else:
+                self._send_json({"error": "not found"}, status=404)
+
+        def do_POST(self) -> None:
+            path = urlparse(self.path).path
+            length = int(self.headers.get("Content-Length", "0") or 0)
+            raw = self.rfile.read(length) if length > 0 else b"{}"
+            try:
+                body = json.loads(raw.decode("utf-8"))
+            except json.JSONDecodeError:
+                self._send_json({"error": "invalid json"}, status=400)
+                return
+
+            if path == "/api/delete":
+                store = str(body.get("store", "checkpoints"))
+                ids = [str(i) for i in (body.get("ids") or []) if str(i).strip()]
+                if not ids:
+                    self._send_json({"error": "no ids provided"}, status=400)
+                    return
+                res = run_ltm(project_root, "delete", "--store", store, "--ids", *ids, "--confirm")
+                self._send_json(res)
+            elif path == "/api/harmonize":
+                cmd = ["harmonize", "--keep-last", str(int(body.get("keep_last", 20)))]
+                if body.get("resolve_threads"):
+                    cmd.append("--resolve-threads")
+                if body.get("compact"):
+                    cmd.append("--compact")
+                if body.get("confirm"):
+                    cmd.append("--confirm")
+                else:
+                    cmd.append("--dry-run")
+                self._send_json(run_ltm(project_root, *cmd))
+            else:
+                self._send_json({"error": "not found"}, status=404)
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+    return Handler
+
+
+def resolve_project(explicit: str) -> Path:
+    if explicit.strip():
+        return Path(explicit).expanduser().resolve()
+    here = Path(__file__).resolve()
+    if here.parent.name == "bin" and here.parent.parent.name == "ltm":
+        return here.parent.parent.parent.resolve()
+    return Path.cwd().resolve()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Web UI & Harmonizer for AI-KIT LTM.")
+    parser.add_argument("--project", default="", help="Project root containing ltm/ (default: auto-detected)")
+    parser.add_argument("--port", type=int, default=8765, help="HTTP port (default: 8765)")
+    parser.add_argument("--no-browser", action="store_true", help="Do not auto-open browser")
+    parser.add_argument("--export-html", default="", help="Write standalone read-only HTML snapshot and exit")
+    args = parser.parse_args()
+
+    project_root = resolve_project(args.project)
+    if not (project_root / "ltm" / "bin" / "ltm.py").is_file():
+        print(f"Error: ltm/bin/ltm.py not found in {project_root}", file=sys.stderr)
+        return 1
+
+    if args.export_html.strip():
+        out_path = Path(args.export_html).expanduser().resolve()
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(render_html(collect_state(project_root)), encoding="utf-8")
+        print(json.dumps({"exported": str(out_path)}))
+        return 0
+
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(project_root))
+    url = f"http://127.0.0.1:{args.port}/"
+    print(f"AI-KIT LTM Web UI running at {url} (Ctrl+C to stop)")
+    if not args.no_browser and not os.environ.get("CI"):
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

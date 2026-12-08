@@ -85,7 +85,7 @@ Per tutti i dettagli (inclusa l'installazione locale a un singolo progetto), ved
 | `CLAUDE.md` | Wrapper `@AGENTS.md` | Claude Code |
 | `.github/copilot-instructions.md` | Puntatore a `AGENTS.md` | GitHub Copilot |
 | `docs/` | Documentazione enterprise (`README.md`, `architecture.md`, `decisions.md`, `lessons.md`, `runbook.md`, `glossary.md`, `security.md`, `handoffs/`, `ltm-operations.md`) | Tutti (condivisa via Git) |
-| `ltm/` | Ledger JSONL locali (`store/`), runtime (`last-recall.md`, `active-context.json`) e CLI `ltm/bin/ltm.py` (`mode: "agent-managed"`) | Tutti + uso da terminale |
+| `ltm/` | Ledger JSONL locali (`store/`), runtime (`last-recall.md`, `active-context.json`), CLI `ltm/bin/ltm.py` e Web UI `ltm/bin/ltm_web.py` | Tutti + browser |
 | `scripts/backup.py` | Backup esterno automatico multipiattaforma (fuori Git) + check retention 7 giorni | Tutti |
 | `team-memory-mcp` | Server MCP per recall/publish *live* su repository Git condiviso | Client MCP (Antigravity, Claude Code, Cursor, VS Code) |
 | `.gitignore` | Esclude dati locali privati (`ltm/store/*.jsonl`, `ltm/runtime/*`, `ltm/reports/*`, `ltm/snapshots/*`, `.ai-kit-backup/`, `tmp/`, `__pycache__/`) | Git |
@@ -104,6 +104,7 @@ AI-KIT/
 │   └── resources/
 │       ├── backup.py                         # Script backup esterno multipiattaforma (fuori Git) + check retention 7 giorni
 │       ├── ltm.py                            # CLI Python stdlib-only per la memoria LTM
+│       ├── ltm_web.py                        # Web UI HTML locale per ricerca, cancellazione e riarmonizzazione LTM
 │       ├── ltm-operations.md                 # Guida operativa e formato record JSONL
 │       └── docs_templates/                   # Template enterprise (architecture, decisions, lessons, runbook, glossary, security, handoffs)
 ├── caveman/

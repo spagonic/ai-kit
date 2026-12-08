@@ -57,6 +57,7 @@ BACKUP_TARGETS = [
     "ltm/config.json",
     "ltm/manifest.json",
     "ltm/bin/ltm.py",
+    "ltm/bin/ltm_web.py",
     "ltm/README.md",
     "ltm/store",
     "scripts/backup.py",
@@ -358,6 +359,8 @@ def setup_ltm(project: Path, dry_run: bool = False) -> None:
             p.write_text("", encoding="utf-8")
 
     shutil.copy2(RESOURCES / "ltm.py", ltm / "bin" / "ltm.py")
+    if (RESOURCES / "ltm_web.py").exists():
+        shutil.copy2(RESOURCES / "ltm_web.py", ltm / "bin" / "ltm_web.py")
 
     cfg_path = ltm / "config.json"
     if cfg_path.exists():
@@ -392,7 +395,7 @@ def setup_ltm(project: Path, dry_run: bool = False) -> None:
             "ltm/store/sessions.jsonl", "ltm/store/open_threads.jsonl",
             "ltm/runtime/active-context.json", "ltm/runtime/last-recall.md",
             "ltm/runtime/current-session.json", "ltm/runtime/health.json",
-            "ltm/bin/ltm.py",
+            "ltm/bin/ltm.py", "ltm/bin/ltm_web.py",
         ],
         "hooks": [],
         "steering": ["AGENTS.md", "docs/ltm-operations.md"],
@@ -406,7 +409,7 @@ Project-local memory managed in a harness-independent way (see `AGENTS.md` and `
 
 ## Commit policy: repo-portable tooling, local-private memory
 
-**Commit:** `ltm/bin/ltm.py`, `ltm/config.json`, `ltm/manifest.json`, this README.
+**Commit:** `ltm/bin/ltm.py`, `ltm/bin/ltm_web.py`, `ltm/config.json`, `ltm/manifest.json`, this README.
 **Do NOT commit:** `ltm/store/`, `ltm/runtime/`, `ltm/reports/`, `ltm/snapshots/`.
 
 ## Commands
@@ -416,6 +419,7 @@ Project-local memory managed in a harness-independent way (see `AGENTS.md` and `
 - `python ltm/bin/ltm.py checkpoint --from-json <path>`
 - `python ltm/bin/ltm.py regenerate`
 - `python ltm/bin/ltm.py validate`
+- `python ltm/bin/ltm_web.py` (Web UI: search, select/delete, harmonize)
 """
     (ltm / "README.md").write_text(readme, encoding="utf-8")
 

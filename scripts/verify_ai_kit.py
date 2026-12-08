@@ -22,7 +22,9 @@ def check_syntax(root: Path) -> None:
         root / "ai-kit" / "scripts" / "check_install.py",
         root / "ai-kit" / "resources" / "backup.py",
         root / "ai-kit" / "resources" / "ltm.py",
+        root / "ai-kit" / "resources" / "ltm_web.py",
         root / "ltm" / "bin" / "ltm.py",
+        root / "ltm" / "bin" / "ltm_web.py",
         root / "team-memory-mcp" / "server.py",
         root / "scripts" / "backup.py",
         root / "scripts" / "build_dist.py",
@@ -80,6 +82,23 @@ def check_setup_e2e(root: Path) -> None:
             text=True,
             check=True,
         )
+        subprocess.run(
+            [sys.executable, str(proj / "ltm" / "bin" / "ltm.py"), "harmonize", "--dry-run"],
+            capture_output=True,
+            text=True,
+            cwd=str(proj),
+            check=True,
+        )
+        export_html = Path(tmp) / "snapshot.html"
+        subprocess.run(
+            [sys.executable, str(proj / "ltm" / "bin" / "ltm_web.py"), "--export-html", str(export_html)],
+            capture_output=True,
+            text=True,
+            cwd=str(proj),
+            check=True,
+        )
+        if not export_html.is_file() or "AI-KIT LTM Explorer" not in export_html.read_text(encoding="utf-8"):
+            raise AssertionError("ltm_web.py --export-html failed")
 
 
 def main() -> int:
