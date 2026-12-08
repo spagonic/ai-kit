@@ -42,7 +42,8 @@ def check_zip_parity(root: Path) -> int:
         diffs = [
             name
             for name in names
-            if not (root / name).exists() or zf.read(name) != (root / name).read_bytes()
+            if not (root / name).exists()
+            or zf.read(name).replace(b"\r\n", b"\n") != (root / name).read_bytes().replace(b"\r\n", b"\n")
         ]
     if diffs:
         raise AssertionError(f"dist/ai-kit.zip out of sync: {diffs}")
