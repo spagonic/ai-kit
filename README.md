@@ -132,7 +132,8 @@ AI-KIT/
 │   ├── SKILL.md                              # Definizione della skill (standard SKILL.md)
 │   ├── scripts/
 │   │   ├── ai_kit_setup.py                   # Wizard idempotente (backup, migrazione ibrida, docs enterprise, LTM)
-│   │   └── check_install.py                  # Verifica prerequisiti, skill installate, MCP e progetto target
+│   │   ├── check_install.py                  # Verifica prerequisiti, skill installate, MCP e progetto target
+│   │   └── self_update.py                    # Check e aggiornamento automatico da GitHub (+ upgrade progetti)
 │   └── resources/
 │       ├── backup.py                         # Script backup esterno multipiattaforma (fuori Git) + check retention 7 giorni
 │       ├── ltm.py                            # CLI Python stdlib-only per la memoria LTM
@@ -151,6 +152,15 @@ AI-KIT/
 ├── dist/ai-kit.zip                           # Pacchetto pronto per la distribuzione
 ├── INSTALL.md                                # Guida passo-passo all'installazione da ZIP o Git
 └── README.md                                 # Panoramica e riferimento rapido
+```
+
+### Aggiornamento automatico del kit (da GitHub pubblico)
+```bash
+# Controlla se ci sono aggiornamenti su GitHub (spagonic/ai-kit):
+python "$HOME/.agents/skills/ai-kit/scripts/self_update.py" --check
+
+# Scarica e aggiorna le skill globali + riallinea tutti i progetti in una cartella:
+python "$HOME/.agents/skills/ai-kit/scripts/self_update.py" --apply --scan-dir "C:\temp"
 ```
 
 ### Rebuild, verifica e distribuzione

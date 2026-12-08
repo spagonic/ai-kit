@@ -127,6 +127,20 @@ Imposta `TEAM_MEMORY_GIT_URL` nel tuo client MCP verso il repository Git condivi
 
 ---
 
+## Aggiornamento automatico (quando il repo GitHub è pubblico)
+
+```bash
+# 1. Controlla se esiste una nuova versione su GitHub (spagonic/ai-kit):
+python "$HOME/.agents/skills/ai-kit/scripts/self_update.py" --check
+
+# 2. Aggiorna le skill globali e riallinea eventuali progetti esistenti:
+python "$HOME/.agents/skills/ai-kit/scripts/self_update.py" --apply --scan-dir "<CARTELLA_PROGETTI>"
+```
+
+*(Su Windows PowerShell usa `$env:USERPROFILE\.agents\skills\ai-kit\scripts\self_update.py`. Per repo privati passa `--token` o `GITHUB_TOKEN`.)*
+
+---
+
 ## Rebuild pacchetto (solo per chi mantiene il repo `AI-KIT`)
 
 ```bash

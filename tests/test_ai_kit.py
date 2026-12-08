@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -183,6 +184,59 @@ class AIKitEnterpriseTests(unittest.TestCase):
                     server.server_close()
             finally:
                 sys.path.pop(0)
+
+    def test_04_self_update_check_and_apply(self) -> None:
+        self_update = ROOT / "ai-kit" / "scripts" / "self_update.py"
+        from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+        with tempfile.TemporaryDirectory(prefix="aikit-upd-") as tmp:
+            tmp_path = Path(tmp)
+            srv_root = tmp_path / "remote"
+            (srv_root / "ai-kit" / "scripts").mkdir(parents=True)
+            (srv_root / "dist").mkdir(parents=True)
+            (srv_root / "ai-kit" / "scripts" / "ai_kit_setup.py").write_text('AI_KIT_VERSION = "9.9.0"\n', encoding="utf-8")
+            (srv_root / "release.json").write_text(json.dumps({"sha": "abc123def456"}), encoding="utf-8")
+            shutil.copy2(ROOT / "dist" / "ai-kit.zip", srv_root / "dist" / "ai-kit.zip")
+
+            skills_root = tmp_path / "skills"
+            shutil.copytree(ROOT / "ai-kit", skills_root / "ai-kit")
+
+            class QuietHandler(SimpleHTTPRequestHandler):
+                def __init__(self, *a, **kw):
+                    super().__init__(*a, directory=str(srv_root), **kw)
+
+                def log_message(self, fmt, *a):
+                    return
+
+            server = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+            port = server.server_address[1]
+            t = threading.Thread(target=server.serve_forever, daemon=True)
+            t.start()
+            try:
+                base_url = f"http://127.0.0.1:{port}"
+                chk = subprocess.run(
+                    [sys.executable, str(self_update), "--skills-root", str(skills_root), "--base-url", base_url, "--check"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                chk_data = json.loads(chk.stdout)
+                self.assertTrue(chk_data["update_available"])
+                self.assertEqual(chk_data["remote_version"], "9.9.0")
+
+                app = subprocess.run(
+                    [sys.executable, str(self_update), "--skills-root", str(skills_root), "--base-url", base_url, "--apply"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                app_data = json.loads(app.stdout)
+                self.assertEqual(app_data["status"], "updated")
+                self.assertIn("ai-kit", app_data["applied"]["updated_dirs"])
+                self.assertTrue((skills_root / "ai-kit" / ".installed-release.json").is_file())
+            finally:
+                server.shutdown()
+                server.server_close()
 
 
 if __name__ == "__main__":
