@@ -17,7 +17,7 @@ GLOBAL_SKILLS_ROOT = Path.home() / ".agents" / "skills"
 def build_zip() -> Path:
     DIST_ZIP.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(DIST_ZIP, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for top_doc in ("README.md", "INSTALL.md"):
+        for top_doc in ("README.md", "INSTALL.md", "LICENSE"):
             p = ROOT / top_doc
             if p.exists():
                 zf.write(p, arcname=top_doc)
