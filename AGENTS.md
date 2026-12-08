@@ -1,0 +1,52 @@
+# AGENTS.md — AI-KIT Workspace Instructions (Harness-Independent)
+
+Istruzioni condivise per qualsiasi AI coding agent/harness (Antigravity, Claude Code, GitHub Copilot, Codex, Kiro, Cursor, ecc.).
+
+## Regole operative
+
+1. **Correggi sempre i problemi rilevati**: quando individui bug, inconsistenze, duplicati, riferimenti obsoleti o gap tecnici verificati, correggili direttamente invece di limitarti a segnalarli (chiedi conferma solo per azioni distruttive o irreversibili).
+2. **Analisi esplicita**: se l'utente chiede solo di analizzare/verificare senza modifiche, resta in sola lettura.
+3. **Backup automatico prima di ogni modifica (fuori Git)**: prima di qualsiasi modifica ai file di progetto, esegui `pwsh -NoProfile -File scripts/backup.ps1 -Reason "<motivo>"` (su PowerShell 5.1: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1 -Reason "<motivo>"`). I backup sono salvati fuori dal repository Git (`~/.ai-kit-backups/<progetto>/`).
+4. **Mai scripting inline — Script ingegnerizzati in `tmp/`**: non eseguire script inline (`python -c`, one-liner complessi). Crea sempre script temporanei in `tmp/` (ignorata da Git) ingegnerizzati, parametrici, riutilizzabili e con documentazione automatica (`--help` / `Get-Help`, docstring/`.SYNOPSIS`).
+5. **Consultare `docs/` prima di operare**: leggere la documentazione di progetto pertinente prima di modificare codice o configurazioni.
+6. **Aggiornare `docs/` dopo scoperte**: mantenere allineata la documentazione di progetto seguendo i template strutturati.
+7. **Mai inferire**: solo fatti verificati, dichiarare ipotesi come tali.
+
+## Memoria LTM & Documentazione Team (Driver obbligatorio)
+
+Questo workspace usa memoria locale a lungo termine in `ltm/` (gestita via `python ltm/bin/ltm.py`, vedi `docs/ltm-operations.md`):
+
+- **A inizio sessione / quando serve contesto**: leggi `ltm/runtime/last-recall.md` e `ltm/runtime/active-context.json`, oppure esegui:
+  - `python ltm/bin/ltm.py files --limit 10`
+  - `python ltm/bin/ltm.py sessions --limit 5`
+  - `python ltm/bin/ltm.py search "<termine>"`
+- **Ad ogni sessione con decisioni, modifiche o nuove conoscenze**: registra un checkpoint in LTM e rigenera il runtime:
+  - `python ltm/bin/ltm.py checkpoint --from-json <path_json>` (o `capture-turn`)
+  - `python ltm/bin/ltm.py regenerate`
+
+## Workflow di fine sessione ("ABBIAMO FINITO")
+
+Quando l'utente dice `"ABBIAMO FINITO"`, esegui direttamente:
+
+1. Leggi i file di documentazione in `docs/` pertinenti (incluso `docs/lessons.md` se presente).
+2. Identifica cosa è stato imparato/sviluppato nella sessione (procedure, errori scoperti, workaround, modifiche architetturali).
+3. Aggiorna la documentazione in `docs/` e rimuovi eventuali informazioni obsolete o duplicate.
+4. Salva checkpoint e rigenera il runtime in `ltm/`.
+5. Valuta gli script in `tmp/`: se utili al progetto, promuovili a script strutturali in `scripts/` con documentazione ed esempi d'uso in `docs/` (altrimenti rimuovili).
+6. Controlla i backup più vecchi di 1 settimana (`pwsh -NoProfile -File scripts/backup.ps1 -CheckOld -RetentionDays 7`) e **chiedi sempre all'utente** se svecchiarli (`-Prune`) oppure mantenerli.
+
+## Documentazione e componenti del progetto
+
+- `docs/ltm-operations.md` — CLI LTM e formati JSONL
+- `ai-kit/SKILL.md` — Skill distribuibile + template enterprise in `resources/docs_templates/`
+- `caveman/SKILL.md` — Skill efficienza token (caveman mode)
+- `team-memory-mcp/README.md` — MCP server Git-backed per condivisione live di team
+- `README.md` / `INSTALL.md` — Panoramica e guida all'installazione di AI-KIT
+
+## Efficienza Token & Caveman Mode (Sempre attivo)
+
+Rispondi sempre in modo telegrafico ("all'osso", default **caveman full**) per minimizzare i token mantenendo intatta la precisione tecnica:
+- **Elimina**: articoli superflui, convenevoli, riempitivi, hedging. Frammenti OK. Sinonimi brevi.
+- **Mantieni esatti**: termini tecnici, path, simboli, errori, blocchi di codice. Codice, commit e PR in formato normale.
+- **Auto-Clarity**: usa testo chiaro completo solo per warning di sicurezza, azioni irreversibili o sequenze ambigue, poi riprendi caveman.
+- **Disattivazione**: solo su richiesta esplicita (`"stop caveman"` / `"normal mode"`).

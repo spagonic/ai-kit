@@ -1,0 +1,737 @@
+#!/usr/bin/env python3
+"""Interactive, re-runnable setup & migration wizard for AI-KIT.
+
+Configures harness-independent workspace rules (AGENTS.md, CLAUDE.md, Copilot),
+enterprise docs/, local LTM, Caveman Mode, hybrid migration with backups,
+and optional Git-backed team-memory-mcp (.mcp.json).
+
+Persists choices in .ai-kit.json so it can be re-run any time to adjust or
+complete parameters without duplicating sections or losing data.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+SKILL_ROOT = Path(__file__).resolve().parent.parent
+RESOURCES = SKILL_ROOT / "resources"
+AI_KIT_CONFIG_FILE = ".ai-kit.json"
+AI_KIT_START = "<!-- AI-KIT:START -->"
+AI_KIT_END = "<!-- AI-KIT:END -->"
+
+LTM_GITIGNORE_BLOCK = """
+# --- ltm-power ---
+ltm/store/*.jsonl
+ltm/runtime/*
+ltm/reports/*
+ltm/snapshots/*
+.ai-kit-backup/
+tmp/
+__pycache__/
+*.py[cod]
+# --- /ltm-power ---
+""".lstrip("\n")
+
+BACKUP_TARGETS = [
+    ".kiro",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "GEMINI.md",
+    ".cursorrules",
+    ".cursor/rules",
+    ".windsurfrules",
+    ".github/copilot-instructions.md",
+    ".gitignore",
+    ".mcp.json",
+    AI_KIT_CONFIG_FILE,
+    "docs",
+    "ltm/config.json",
+    "ltm/manifest.json",
+    "ltm/bin/ltm.py",
+    "ltm/README.md",
+    "ltm/store",
+    "scripts/backup.ps1",
+]
+
+
+def default_author(project: Path) -> str:
+    res = subprocess.run(
+        ["git", "config", "user.name"],
+        cwd=str(project),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode == 0 and res.stdout.strip():
+        return res.stdout.strip()
+    return os.environ.get("USERNAME") or os.environ.get("USER") or "team-member"
+
+
+def default_mcp_server_path() -> str:
+    """Resolve team-memory-mcp/server.py path if present near skill or workspace."""
+    candidates = [
+        SKILL_ROOT.parent / "team-memory-mcp" / "server.py",
+        Path.home() / ".agents" / "skills" / "team-memory-mcp" / "server.py",
+    ]
+    for c in candidates:
+        if c.exists():
+            return str(c).replace("\\", "/")
+    return "team-memory-mcp/server.py"
+
+
+def load_config(project: Path) -> dict[str, Any]:
+    cfg_path = project / AI_KIT_CONFIG_FILE
+    base: dict[str, Any] = {
+        "project_name": project.name,
+        "author": default_author(project),
+        "harnesses": ["antigravity", "claude", "copilot", "codex", "cursor"],
+        "enable_ltm": True,
+        "enable_enterprise_docs": True,
+        "enable_caveman": True,
+        "caveman_level": "full",
+        "enable_team_mcp": False,
+        "team_memory_git_url": "",
+        "team_memory_branch": "main",
+        "team_memory_subdir": "",
+        "write_mcp_json": True,
+        "mcp_server_path": default_mcp_server_path(),
+        "create_backup": True,
+        "migrate_hybrid": True,
+        "cleanup_legacy": False,
+    }
+    if cfg_path.exists():
+        try:
+            loaded = json.loads(cfg_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                base.update(loaded)
+        except json.JSONDecodeError:
+            pass
+    return base
+
+
+def save_config(project: Path, cfg: dict[str, Any]) -> None:
+    cfg_path = project / AI_KIT_CONFIG_FILE
+    cfg_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+# --- Interactive Prompts ---
+
+def prompt_str(label: str, default: str) -> str:
+    shown = f" [{default}]" if default else ""
+    raw = input(f"{label}{shown}: ").strip()
+    return raw if raw else default
+
+
+def prompt_bool(label: str, default: bool) -> bool:
+    hint = "S/n" if default else "s/N"
+    while True:
+        raw = input(f"{label} ({hint}): ").strip().lower()
+        if not raw:
+            return default
+        if raw in ("s", "si", "sì", "y", "yes", "true", "1"):
+            return True
+        if raw in ("n", "no", "false", "0"):
+            return False
+        print("  Rispondi 's' o 'n'.")
+
+
+def prompt_choice(label: str, choices: list[str], default: str) -> str:
+    opts = "/".join(choices)
+    while True:
+        raw = input(f"{label} ({opts}) [{default}]: ").strip().lower()
+        if not raw:
+            return default
+        if raw in choices:
+            return raw
+        print(f"  Scelta non valida. Opzioni: {opts}")
+
+
+def run_interactive_wizard(project: Path, cfg: dict[str, Any], hybrid_detected: list[str]) -> tuple[dict[str, Any], bool, bool]:
+    """Run interactive setup questionnaire; returns (updated_cfg, dry_run, cancelled)."""
+    is_rerun = (project / AI_KIT_CONFIG_FILE).exists()
+    print("\n=== AI-KIT Setup Wizard ===")
+    print(f"Progetto: {project}")
+    print("Modalità: " + ("Aggiornamento configurazione esistente (.ai-kit.json)" if is_rerun else "Nuova configurazione"))
+    print("Premi Invio per mantenere il valore tra [quadre].\n")
+
+    cfg["project_name"] = prompt_str("1. Nome progetto", str(cfg["project_name"]))
+    cfg["author"] = prompt_str("2. Autore (per ADR / handoff / Git)", str(cfg["author"]))
+
+    harnesses_default = ",".join(cfg.get("harnesses") or ["antigravity", "claude", "copilot", "codex", "cursor"])
+    h_raw = prompt_str("3. Harness da supportare (es. antigravity,claude,copilot,codex,cursor)", harnesses_default)
+    cfg["harnesses"] = [x.strip().lower() for x in h_raw.split(",") if x.strip()]
+
+    cfg["enable_enterprise_docs"] = prompt_bool("4. Generare/completare template enterprise in docs/?", bool(cfg["enable_enterprise_docs"]))
+    cfg["enable_ltm"] = prompt_bool("5. Abilitare memoria locale LTM (ltm/)?", bool(cfg["enable_ltm"]))
+
+    cfg["enable_caveman"] = prompt_bool("6. Abilitare Caveman Mode (risposte all'osso per risparmiare token)?", bool(cfg["enable_caveman"]))
+    if cfg["enable_caveman"]:
+        cfg["caveman_level"] = prompt_choice("   Livello Caveman", ["lite", "full", "ultra"], str(cfg.get("caveman_level", "full")))
+
+    cfg["enable_team_mcp"] = prompt_bool("7. Configurare team-memory-mcp (condivisione live su Git)?", bool(cfg["enable_team_mcp"]))
+    if cfg["enable_team_mcp"]:
+        cfg["team_memory_git_url"] = prompt_str("   URL o path repository Git di memoria", str(cfg.get("team_memory_git_url", "")))
+        cfg["team_memory_branch"] = prompt_str("   Branch Git di memoria", str(cfg.get("team_memory_branch", "main")))
+        cfg["team_memory_subdir"] = prompt_str("   Sottocartella nel repo memoria (vuoto = root)", str(cfg.get("team_memory_subdir", "")))
+        cfg["mcp_server_path"] = prompt_str("   Path a team-memory-mcp/server.py", str(cfg.get("mcp_server_path", default_mcp_server_path())))
+        cfg["write_mcp_json"] = prompt_bool("   Scrivere/aggiornare .mcp.json nel progetto?", bool(cfg.get("write_mcp_json", True)))
+
+    if hybrid_detected:
+        print(f"\nRilevati file ibridi/legacy: {', '.join(hybrid_detected)}")
+        cfg["migrate_hybrid"] = prompt_bool("8. Migrare file ibridi/legacy in docs/ / docs/migrated/?", bool(cfg.get("migrate_hybrid", True)))
+        if cfg["migrate_hybrid"]:
+            cfg["cleanup_legacy"] = prompt_bool("   Rimuovere i file legacy originali (.cursorrules, GEMINI.md, ecc.) dopo migrazione?", bool(cfg.get("cleanup_legacy", False)))
+    else:
+        cfg["migrate_hybrid"] = True
+
+    cfg["create_backup"] = prompt_bool("9. Creare backup automatico (.ai-kit-backup/) prima di modificare?", bool(cfg.get("create_backup", True)))
+
+    action = prompt_choice("\nAzione finale", ["apply", "dry-run", "cancel"], "apply")
+    if action == "cancel":
+        return cfg, False, True
+    return cfg, (action == "dry-run"), False
+
+
+# --- Core Setup & Migration ---
+
+def strip_frontmatter(text: str) -> str:
+    match = re.match(r"^---\s*\r?\n(.*?)\r?\n---\s*\r?\n", text, flags=re.DOTALL)
+    if match:
+        return text[match.end():].lstrip("\r\n")
+    return text
+
+
+def detect_hybrid_files(project: Path) -> list[str]:
+    found: list[str] = []
+    for rel in (".kiro", ".cursorrules", ".windsurfrules", "GEMINI.md", "CLAUDE.md", "AGENTS.md"):
+        if (project / rel).exists():
+            found.append(rel)
+    cursor_rules = project / ".cursor" / "rules"
+    if cursor_rules.is_dir():
+        for p in sorted(cursor_rules.rglob("*")):
+            if p.is_file():
+                found.append(str(p.relative_to(project)).replace("\\", "/"))
+    return found
+
+
+def create_backup(project: Path, dry_run: bool = False) -> tuple[str | None, list[str]]:
+    ts = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup_rel = f".ai-kit-backup/{ts}"
+    backup_root = project / backup_rel
+    backed_up: list[str] = []
+
+    for rel in BACKUP_TARGETS:
+        src = project / rel
+        if not src.exists():
+            continue
+        backed_up.append(rel)
+        if dry_run:
+            continue
+        dest = backup_root / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if src.is_dir():
+            shutil.copytree(src, dest, dirs_exist_ok=True)
+        else:
+            shutil.copy2(src, dest)
+
+    if not backed_up:
+        return None, []
+    return backup_rel, backed_up
+
+
+def migrate_kiro_dir(project: Path, dry_run: bool = False) -> list[str]:
+    kiro = project / ".kiro"
+    if not kiro.exists():
+        return []
+
+    migrated: list[str] = []
+    docs = project / "docs"
+    if not dry_run:
+        docs.mkdir(exist_ok=True)
+
+    steering_dir = kiro / "steering"
+    if steering_dir.exists():
+        skip_names = {"ltm-operations.md", "ltm-memory-format.md"}
+        for md in sorted(steering_dir.glob("*.md")):
+            if md.name in skip_names:
+                continue
+            content = strip_frontmatter(md.read_text(encoding="utf-8", errors="replace"))
+            target = docs / md.name
+            if target.exists():
+                if target.read_text(encoding="utf-8", errors="replace").strip() == content.strip():
+                    continue
+                target = docs / f"{md.stem}-from-kiro.md"
+            migrated.append(str(target.relative_to(project)).replace("\\", "/"))
+            if not dry_run:
+                target.write_text(content, encoding="utf-8")
+
+    specs_dir = kiro / "specs"
+    if specs_dir.exists():
+        for spec_sub in sorted(specs_dir.iterdir()):
+            if not spec_sub.is_dir():
+                continue
+            out_spec = docs / "specs" / spec_sub.name
+            for item in sorted(spec_sub.rglob("*")):
+                if item.is_file() and item.name != ".config.kiro":
+                    dest = out_spec / item.relative_to(spec_sub)
+                    migrated.append(str(dest.relative_to(project)).replace("\\", "/"))
+                    if not dry_run:
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(item, dest)
+
+    for item in sorted(kiro.rglob("*")):
+        if not item.is_file():
+            continue
+        rel_kiro = item.relative_to(kiro)
+        if rel_kiro.parts[0] in ("steering", "specs"):
+            continue
+        dest = docs / "migrated" / "kiro" / rel_kiro
+        migrated.append(str(dest.relative_to(project)).replace("\\", "/"))
+        if not dry_run:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(item, dest)
+
+    if not dry_run:
+        shutil.rmtree(kiro)
+    return migrated
+
+
+def migrate_hybrid_rules(project: Path, cleanup_legacy: bool = False, dry_run: bool = False) -> list[str]:
+    migrated: list[str] = []
+    docs_migrated = project / "docs" / "migrated"
+
+    for src_rel, dest_name in ((".cursorrules", "cursorrules.md"), (".windsurfrules", "windsurfrules.md"), ("GEMINI.md", "gemini.md")):
+        src = project / src_rel
+        if not src.is_file():
+            continue
+        dest = docs_migrated / dest_name
+        migrated.append(str(dest.relative_to(project)).replace("\\", "/"))
+        if not dry_run:
+            docs_migrated.mkdir(parents=True, exist_ok=True)
+            text = strip_frontmatter(src.read_text(encoding="utf-8", errors="replace"))
+            dest.write_text(f"# Migrated from `{src_rel}`\n\n{text.strip()}\n", encoding="utf-8")
+            if cleanup_legacy:
+                src.unlink()
+
+    cursor_rules = project / ".cursor" / "rules"
+    if cursor_rules.is_dir():
+        for item in sorted(cursor_rules.rglob("*")):
+            if not item.is_file():
+                continue
+            rel = item.relative_to(cursor_rules)
+            dest = docs_migrated / "cursor-rules" / rel.with_suffix(".md")
+            migrated.append(str(dest.relative_to(project)).replace("\\", "/"))
+            if not dry_run:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                text = strip_frontmatter(item.read_text(encoding="utf-8", errors="replace"))
+                dest.write_text(f"# Migrated from `.cursor/rules/{rel}`\n\n{text.strip()}\n", encoding="utf-8")
+        if cleanup_legacy and not dry_run:
+            shutil.rmtree(cursor_rules)
+
+    return migrated
+
+
+def setup_ltm(project: Path, dry_run: bool = False) -> None:
+    if dry_run:
+        return
+    ltm = project / "ltm"
+    for sub in ("bin", "store", "runtime", "reports", "snapshots"):
+        (ltm / sub).mkdir(parents=True, exist_ok=True)
+
+    for keep_dir in ("reports", "snapshots"):
+        keep = ltm / keep_dir / ".gitkeep"
+        if not keep.exists():
+            keep.write_text("", encoding="utf-8")
+
+    for ledger in ("events.jsonl", "checkpoints.jsonl", "sessions.jsonl", "open_threads.jsonl"):
+        p = ltm / "store" / ledger
+        if not p.exists():
+            p.write_text("", encoding="utf-8")
+
+    shutil.copy2(RESOURCES / "ltm.py", ltm / "bin" / "ltm.py")
+
+    cfg_path = ltm / "config.json"
+    if cfg_path.exists():
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    else:
+        cfg = {
+            "created_by": "ltm-power",
+            "version": "1.0.0",
+            "python_cmd": "python",
+            "schema_version": 1,
+            "exclude_paths": ["ltm/**", "node_modules/**", "dist/**", "build/**", ".next/**", "coverage/**"],
+            "sensitive_path_patterns": [
+                ".env*", "secrets/**", "credentials/**", ".aws/**", ".ssh/**",
+                ".kube/**", "*.pem", "*.key", "*.p12", "*.pfx", "*.crt", "*.cert",
+                "id_rsa", "id_ed25519", "kubeconfig",
+            ],
+            "session_timeout_minutes": 60,
+            "max_recent_files": 15,
+            "event_retention_days": 30,
+            "semantic_checkpoint_warn_hours": 8,
+        }
+    cfg["mode"] = "agent-managed"
+    cfg_path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+
+    manifest = {
+        "created_by": "ltm-power",
+        "version": "1.0.0",
+        "ltm_py_hash": "selftest-verified",
+        "files": [
+            "ltm/README.md", "ltm/config.json", "ltm/manifest.json",
+            "ltm/store/events.jsonl", "ltm/store/checkpoints.jsonl",
+            "ltm/store/sessions.jsonl", "ltm/store/open_threads.jsonl",
+            "ltm/runtime/active-context.json", "ltm/runtime/last-recall.md",
+            "ltm/runtime/current-session.json", "ltm/runtime/health.json",
+            "ltm/bin/ltm.py",
+        ],
+        "hooks": [],
+        "steering": ["AGENTS.md", "docs/ltm-operations.md"],
+        "managed_patches": [{"file": ".gitignore", "start_delimiter": "# --- ltm-power ---", "end_delimiter": "# --- /ltm-power ---"}],
+    }
+    (ltm / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+    readme = """# ltm/ — Local Long-Term Memory
+
+Project-local memory managed in a harness-independent way (see `AGENTS.md` and `docs/ltm-operations.md`).
+
+## Commit policy: repo-portable tooling, local-private memory
+
+**Commit:** `ltm/bin/ltm.py`, `ltm/config.json`, `ltm/manifest.json`, this README.
+**Do NOT commit:** `ltm/store/`, `ltm/runtime/`, `ltm/reports/`, `ltm/snapshots/`.
+
+## Commands
+
+- `python ltm/bin/ltm.py files --limit 10`
+- `python ltm/bin/ltm.py health`
+- `python ltm/bin/ltm.py checkpoint --from-json <path>`
+- `python ltm/bin/ltm.py regenerate`
+- `python ltm/bin/ltm.py validate`
+"""
+    (ltm / "README.md").write_text(readme, encoding="utf-8")
+
+    docs = project / "docs"
+    docs.mkdir(exist_ok=True)
+    shutil.copy2(RESOURCES / "ltm-operations.md", docs / "ltm-operations.md")
+
+
+def scaffold_enterprise_docs(project: Path, dry_run: bool = False) -> list[str]:
+    templates_dir = RESOURCES / "docs_templates"
+    if not templates_dir.exists():
+        return []
+    docs = project / "docs"
+    if not dry_run:
+        docs.mkdir(exist_ok=True)
+    created: list[str] = []
+    for src in sorted(templates_dir.rglob("*")):
+        if not src.is_file():
+            continue
+        rel = src.relative_to(templates_dir)
+        dest = docs / rel
+        if not dest.exists():
+            created.append(str(dest.relative_to(project)).replace("\\", "/"))
+            if not dry_run:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dest)
+    return created
+
+
+def install_backup_script(project: Path, dry_run: bool = False) -> str | None:
+    src = RESOURCES / "backup.ps1"
+    if not src.exists():
+        return None
+    dest_dir = project / "scripts"
+    dest = dest_dir / "backup.ps1"
+    if not dry_run:
+        dest_dir.mkdir(exist_ok=True)
+        shutil.copy2(src, dest)
+    return str(dest.relative_to(project)).replace("\\", "/")
+
+
+def patch_gitignore(project: Path, dry_run: bool = False) -> None:
+    if dry_run:
+        return
+    gi = project / ".gitignore"
+    if gi.exists():
+        text = gi.read_text(encoding="utf-8", errors="replace")
+        if "# --- ltm-power ---" in text:
+            additions = [item for item in (".ai-kit-backup/", "tmp/", "__pycache__/", "*.py[cod]") if item not in text]
+            if additions:
+                text = text.replace("# --- /ltm-power ---", "\n".join(additions) + "\n# --- /ltm-power ---")
+                gi.write_text(text, encoding="utf-8")
+            return
+        sep = "\n" if text.endswith("\n") else "\n\n"
+        gi.write_text(text + sep + LTM_GITIGNORE_BLOCK, encoding="utf-8")
+    else:
+        gi.write_text(LTM_GITIGNORE_BLOCK, encoding="utf-8")
+
+
+def render_ai_kit_block(cfg: dict[str, Any]) -> str:
+    parts: list[str] = [AI_KIT_START]
+
+    parts.append("## Direttive operative AI-KIT (Obbligatorie)")
+    parts.append("")
+    parts.append("- **Correggi sempre i problemi rilevati**: quando individui bug, inconsistenze, duplicati, riferimenti obsoleti o gap tecnici verificati, correggili direttamente invece di limitarti a segnalarli (chiedi conferma solo per azioni distruttive/irreversibili o analisi pure).")
+    parts.append("- **Backup automatico prima di ogni modifica (fuori Git)**: prima di qualsiasi modifica ai file di progetto, esegui `pwsh -NoProfile -File scripts/backup.ps1 -Reason \"<motivo>\"` (su Windows PowerShell 5.1: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1 -Reason \"<motivo>\"`). I backup sono salvati fuori dal repository Git (`~/.ai-kit-backups/<progetto>/`).")
+    parts.append("- **Mai scripting inline — Script ingegnerizzati in `tmp/`**: non eseguire script inline (`python -c`, one-liner complessi). Crea sempre script temporanei in `tmp/` (gitignored) ingegnerizzati, parametrici, riutilizzabili e con documentazione automatica (`--help` / `Get-Help`, docstring/`.SYNOPSIS`).")
+    parts.append("")
+
+    if cfg.get("enable_ltm", True) or cfg.get("enable_enterprise_docs", True):
+        parts.append("## Memoria LTM & Documentazione Team (Driver obbligatorio)")
+        parts.append("")
+        if cfg.get("enable_ltm", True):
+            parts.append("- **Memoria locale personale**: `ltm/` (via `python ltm/bin/ltm.py`, vedi `docs/ltm-operations.md`).")
+        if cfg.get("enable_enterprise_docs", True):
+            parts.append("- **Documentazione condivisa di team**: `docs/` con schema strutturato fisso (vedi `docs/README.md`).")
+        if cfg.get("enable_team_mcp", False):
+            parts.append(f"- **Condivisione live Git (MCP)**: `team-memory` su branch `{cfg.get('team_memory_branch', 'main')}`.")
+        parts.append("")
+        parts.append("### Inizio sessione")
+        if cfg.get("enable_ltm", True):
+            parts.append("- Leggi `ltm/runtime/last-recall.md` e `ltm/runtime/active-context.json`, oppure esegui `python ltm/bin/ltm.py files --limit 10` / `sessions --limit 5` / `search \"<termine>\"`.")
+        if cfg.get("enable_team_mcp", False):
+            parts.append("- Chiama `team_recall` su `team-memory-mcp` per leggere decisioni, lezioni e handoff live del team.")
+        parts.append("")
+        parts.append("### Workflow di fine sessione (\"ABBIAMO FINITO\")")
+        parts.append("1. Leggi i file pertinenti in `docs/` (`docs/README.md`, `docs/decisions.md`, `docs/lessons.md`, `docs/architecture.md`, `docs/runbook.md`).")
+        parts.append("2. Aggiorna `docs/` rispettando **esclusivamente** i template esistenti (senza file sparsi) e rimuovi duplicati/obsoleti.")
+        step_idx = 3
+        if cfg.get("enable_team_mcp", False):
+            parts.append(f"{step_idx}. Pubblica live su Git via `team-memory-mcp` (`team_record_decision`, `team_record_lesson`, `team_publish_handoff`).")
+            step_idx += 1
+        if cfg.get("enable_ltm", True):
+            parts.append(f"{step_idx}. Salva checkpoint locale (`ltm.py checkpoint`) e rigenera runtime (`ltm.py regenerate`).")
+            step_idx += 1
+        parts.append(f"{step_idx}. Valuta gli script in `tmp/`: se utili al progetto, promuovili a script strutturali in `scripts/` con documentazione ed esempi d'uso in `docs/` (altrimenti rimuovili).")
+        step_idx += 1
+        parts.append(f"{step_idx}. Controlla i backup più vecchi di 1 settimana (`pwsh -NoProfile -File scripts/backup.ps1 -CheckOld -RetentionDays 7`) e **chiedi sempre all'utente** se svecchiarli (`-Prune`) oppure mantenerli.")
+
+    if cfg.get("enable_caveman", True):
+        level = cfg.get("caveman_level", "full")
+        parts.append("")
+        parts.append(f"## Efficienza Token & Caveman Mode (Sempre attivo — livello `{level}`)")
+        parts.append("")
+        parts.append(f"Rispondi sempre in modo telegrafico (\"all'osso\", caveman **{level}**) per minimizzare i token mantenendo intatta la precisione tecnica:")
+        parts.append("- **Elimina**: articoli superflui, convenevoli, riempitivi, hedging. Frammenti OK. Sinonimi brevi.")
+        parts.append("- **Mantieni esatti**: termini tecnici, path, simboli, errori, blocchi di codice. Codice, commit e PR in formato normale.")
+        parts.append("- **Auto-Clarity**: testo chiaro completo solo per warning di sicurezza, azioni irreversibili o sequenze ambigue, poi riprendi caveman.")
+        parts.append("- **Disattivazione**: solo su richiesta esplicita (`\"stop caveman\"` / `\"normal mode\"`).")
+
+    parts.append(AI_KIT_END)
+    return "\n".join(parts) + "\n"
+
+
+def write_cross_harness_instructions(project: Path, cfg: dict[str, Any], dry_run: bool = False) -> None:
+    if dry_run:
+        return
+    docs = project / "docs"
+    doc_files = sorted(
+        str(p.relative_to(project)).replace("\\", "/")
+        for p in docs.rglob("*.md")
+    ) if docs.exists() else []
+
+    ai_kit_block = render_ai_kit_block(cfg)
+    agents_path = project / "AGENTS.md"
+    if agents_path.exists():
+        text = agents_path.read_text(encoding="utf-8", errors="replace")
+        text = text.replace(".kiro/steering/", "docs/")
+        if AI_KIT_START in text and AI_KIT_END in text:
+            text = re.sub(
+                re.escape(AI_KIT_START) + r"[\s\S]*?" + re.escape(AI_KIT_END) + r"\r?\n?",
+                ai_kit_block,
+                text,
+            )
+        else:
+            # Strip legacy unmarked LTM/Caveman tail if present from older runs
+            text = re.split(r"\n## Memoria LTM & ", text, maxsplit=1)[0].rstrip() + "\n\n" + ai_kit_block
+        agents_path.write_text(text, encoding="utf-8")
+    else:
+        docs_list = "\n".join(f"- `{d}`" for d in doc_files) if doc_files else "- `docs/ltm-operations.md`"
+        content = f"""# AGENTS.md — {cfg.get('project_name', project.name)} (AI-KIT Harness-Independent)
+
+Istruzioni condivise per qualsiasi AI coding agent/harness ({', '.join(cfg.get('harnesses', []))}).
+
+## Regole operative
+
+1. **Correggi sempre i problemi rilevati**: quando individui bug, inconsistenze, duplicati, riferimenti obsoleti o gap tecnici verificati, correggili direttamente invece di limitarti a segnalarli (chiedi conferma solo per azioni distruttive o irreversibili).
+2. **Analisi esplicita**: se l'utente chiede solo di analizzare/verificare senza modifiche, resta in sola lettura.
+3. **Backup automatico prima di ogni modifica (fuori Git)**: prima di qualsiasi modifica ai file di progetto, esegui `pwsh -NoProfile -File scripts/backup.ps1 -Reason "<motivo>"`.
+4. **Mai scripting inline — Script ingegnerizzati in `tmp/`**: crea sempre script temporanei in `tmp/` (parametrici, riutilizzabili, con `--help`/`Get-Help`) e promuovi quelli utili in `scripts/` a fine sessione.
+5. **Consultare `docs/` prima di operare**: leggere la documentazione di progetto pertinente prima di modificare codice o configurazioni.
+6. **Aggiornare `docs/` dopo scoperte**: mantenere allineata la documentazione di progetto seguendo i template strutturati.
+7. **Mai inferire**: solo fatti verificati, dichiarare ipotesi come tali.
+
+{ai_kit_block}
+## Documentazione del progetto
+
+{docs_list}
+"""
+        agents_path.write_text(content, encoding="utf-8")
+
+    harnesses = set(cfg.get("harnesses") or [])
+    if "claude" in harnesses:
+        claude_path = project / "CLAUDE.md"
+        if not claude_path.exists():
+            claude_path.write_text("@AGENTS.md\n", encoding="utf-8")
+
+    if "copilot" in harnesses:
+        gh_dir = project / ".github"
+        gh_dir.mkdir(exist_ok=True)
+        copilot_path = gh_dir / "copilot-instructions.md"
+        if not copilot_path.exists():
+            copilot_path.write_text(
+                "# Copilot Instructions\n\nFollow all workspace instructions, operational rules, documentation paths, and LTM memory conventions defined in [AGENTS.md](../AGENTS.md).\n",
+                encoding="utf-8",
+            )
+
+
+def write_mcp_config(project: Path, cfg: dict[str, Any], dry_run: bool = False) -> bool:
+    if not cfg.get("enable_team_mcp") or not cfg.get("write_mcp_json", True):
+        return False
+    if dry_run:
+        return True
+    mcp_path = project / ".mcp.json"
+    data: dict[str, Any] = {}
+    if mcp_path.exists():
+        try:
+            loaded = json.loads(mcp_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                data = loaded
+        except json.JSONDecodeError:
+            data = {}
+    servers = data.setdefault("mcpServers", {})
+    env = {
+        "TEAM_MEMORY_GIT_URL": cfg.get("team_memory_git_url", ""),
+        "TEAM_MEMORY_BRANCH": cfg.get("team_memory_branch", "main"),
+        "TEAM_MEMORY_AUTHOR": cfg.get("author", ""),
+    }
+    if cfg.get("team_memory_subdir"):
+        env["TEAM_MEMORY_SUBDIR"] = cfg["team_memory_subdir"]
+
+    servers["team-memory"] = {
+        "command": "python",
+        "args": [cfg.get("mcp_server_path", default_mcp_server_path())],
+        "env": env,
+    }
+    mcp_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return True
+
+
+def run_ltm(project: Path, *args: str) -> dict:
+    proc = subprocess.run(
+        [sys.executable, "ltm/bin/ltm.py", *args],
+        cwd=str(project),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    out = proc.stdout.strip() or proc.stderr.strip()
+    try:
+        return json.loads(out.splitlines()[-1]) if out else {"rc": proc.returncode}
+    except json.JSONDecodeError:
+        return {"rc": proc.returncode, "output": out}
+
+
+def apply_to_project(project: Path, cfg: dict[str, Any], dry_run: bool = False) -> dict:
+    hybrid_detected = detect_hybrid_files(project)
+    backup_dir: str | None = None
+    backed_up: list[str] = []
+    if cfg.get("create_backup", True):
+        backup_dir, backed_up = create_backup(project, dry_run=dry_run)
+
+    migrated: list[str] = []
+    if cfg.get("migrate_hybrid", True):
+        migrated.extend(migrate_kiro_dir(project, dry_run=dry_run))
+        migrated.extend(migrate_hybrid_rules(project, cleanup_legacy=bool(cfg.get("cleanup_legacy", False)), dry_run=dry_run))
+
+    if cfg.get("enable_ltm", True):
+        setup_ltm(project, dry_run=dry_run)
+
+    scaffolded_docs = scaffold_enterprise_docs(project, dry_run=dry_run) if cfg.get("enable_enterprise_docs", True) else []
+    backup_script = install_backup_script(project, dry_run=dry_run)
+    patch_gitignore(project, dry_run=dry_run)
+    write_cross_harness_instructions(project, cfg, dry_run=dry_run)
+    mcp_updated = write_mcp_config(project, cfg, dry_run=dry_run)
+
+    if not dry_run:
+        save_config(project, cfg)
+
+    result: dict[str, Any] = {
+        "project": cfg.get("project_name", project.name),
+        "dry_run": dry_run,
+        "config_file": AI_KIT_CONFIG_FILE,
+        "hybrid_detected": hybrid_detected,
+        "backup_dir": backup_dir,
+        "backed_up": backed_up,
+        "migrated_files": migrated,
+        "scaffolded_docs": scaffolded_docs,
+        "backup_script": backup_script,
+        "mcp_json_updated": mcp_updated,
+    }
+    if not dry_run and cfg.get("enable_ltm", True):
+        regen = run_ltm(project, "regenerate")
+        health = run_ltm(project, "health")
+        validate = run_ltm(project, "validate")
+        result.update({
+            "regenerated": regen.get("regenerated"),
+            "health": health.get("overall"),
+            "hook_status": health.get("hook_status"),
+            "valid": validate.get("valid"),
+            "issues": validate.get("issues"),
+        })
+    return result
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Interactive & re-runnable AI-KIT setup wizard.")
+    parser.add_argument("projects", nargs="*", help="Target project path(s) (default: current directory in interactive mode)")
+    parser.add_argument("-i", "--interactive", action="store_true", help="Force interactive wizard even when stdin is not a TTY")
+    parser.add_argument("-y", "--yes", "--non-interactive", dest="non_interactive", action="store_true", help="Run non-interactively using .ai-kit.json + defaults")
+    parser.add_argument("--dry-run", action="store_true", help="Preview changes without modifying files")
+    parser.add_argument("--cleanup-legacy", action="store_true", help="Remove legacy rule files after migrating to docs/migrated/")
+    parser.add_argument("--no-backup", action="store_true", help="Skip pre-migration backup in .ai-kit-backup/")
+    args = parser.parse_args()
+
+    use_interactive = args.interactive or (not args.non_interactive and sys.stdin.isatty())
+    targets = args.projects if args.projects else (["."] if use_interactive else [])
+    if not targets:
+        parser.error("Provide at least one project path (or run interactively).")
+
+    results = []
+    for arg in targets:
+        p = Path(arg).resolve()
+        if not p.is_dir():
+            results.append({"project": arg, "error": "not a directory"})
+            continue
+
+        cfg = load_config(p)
+        if args.cleanup_legacy:
+            cfg["cleanup_legacy"] = True
+        if args.no_backup:
+            cfg["create_backup"] = False
+
+        dry_run = args.dry_run
+        if use_interactive:
+            cfg, wiz_dry, cancelled = run_interactive_wizard(p, cfg, detect_hybrid_files(p))
+            if cancelled:
+                results.append({"project": p.name, "cancelled": True})
+                continue
+            dry_run = dry_run or wiz_dry
+
+        results.append(apply_to_project(p, cfg, dry_run=dry_run))
+
+    print(json.dumps(results, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

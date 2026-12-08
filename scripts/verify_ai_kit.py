@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""verify_ai_kit.py — End-to-end verification suite for AI-KIT.
+
+Validates Python syntax, dist/ai-kit.zip parity with repository files,
+and non-interactive ai_kit_setup.py execution on a temporary project.
+"""
+
+from __future__ import annotations
+
+import argparse
+import py_compile
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+
+def check_syntax(root: Path) -> None:
+    targets = [
+        root / "ai-kit" / "scripts" / "ai_kit_setup.py",
+        root / "ai-kit" / "resources" / "ltm.py",
+        root / "ltm" / "bin" / "ltm.py",
+        root / "team-memory-mcp" / "server.py",
+        root / "scripts" / "build_dist.py",
+    ]
+    for path in targets:
+        py_compile.compile(str(path), doraise=True)
+
+
+def check_zip_parity(root: Path) -> int:
+    zip_path = root / "dist" / "ai-kit.zip"
+    if not zip_path.exists():
+        raise FileNotFoundError(f"Missing distribution archive: {zip_path}")
+    with zipfile.ZipFile(zip_path) as zf:
+        names = zf.namelist()
+        diffs = [
+            name
+            for name in names
+            if not (root / name).exists() or zf.read(name) != (root / name).read_bytes()
+        ]
+    if diffs:
+        raise AssertionError(f"dist/ai-kit.zip out of sync: {diffs}")
+    return len(names)
+
+
+def check_setup_e2e(root: Path) -> None:
+    setup_script = root / "ai-kit" / "scripts" / "ai_kit_setup.py"
+    with tempfile.TemporaryDirectory(prefix="ai-kit-e2e-") as tmp:
+        proj = Path(tmp) / "sample-project"
+        proj.mkdir()
+        subprocess.run(
+            [sys.executable, str(setup_script), str(proj), "--yes"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        agents = (proj / "AGENTS.md").read_text(encoding="utf-8")
+        gitignore = (proj / ".gitignore").read_text(encoding="utf-8")
+        required_checks = [
+            ((proj / "scripts" / "backup.ps1").exists(), "missing scripts/backup.ps1"),
+            ("Correggi sempre i problemi rilevati" in agents, "missing always-fix rule"),
+            ("scripts/backup.ps1" in agents, "missing backup rule"),
+            ("Mai scripting inline" in agents, "missing no-inline-scripting rule"),
+            ("RetentionDays 7" in agents, "missing 7-day retention check"),
+            ("tmp/" in gitignore, "missing tmp/ in .gitignore"),
+        ]
+        for ok, msg in required_checks:
+            if not ok:
+                raise AssertionError(msg)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Verify AI-KIT build, setup E2E, and ZIP parity.")
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=Path(__file__).resolve().parent.parent,
+        help="Path to AI-KIT repository root",
+    )
+    args = parser.parse_args()
+    root = args.root.resolve()
+
+    check_syntax(root)
+    zip_count = check_zip_parity(root)
+    check_setup_e2e(root)
+    print(f"[OK] syntax=pass zip_files={zip_count} zip_parity=pass setup_e2e=pass")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,10 @@
+# --- ltm-power ---
+ltm/store/*.jsonl
+ltm/runtime/*
+ltm/reports/*
+ltm/snapshots/*
+.ai-kit-backup/
+tmp/
+__pycache__/
+*.py[cod]
+# --- /ltm-power ---
