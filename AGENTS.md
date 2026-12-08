@@ -24,9 +24,17 @@ Questo workspace usa memoria locale a lungo termine in `ltm/` (gestita via `pyth
   - `python ltm/bin/ltm.py checkpoint --from-json <path_json>` (o `capture-turn`)
   - `python ltm/bin/ltm.py regenerate`
 
-## Workflow di fine sessione ("ABBIAMO FINITO")
+## Workflow di inizio sessione ("INIZIO SESSIONE")
 
-Quando l'utente dice `"ABBIAMO FINITO"`, esegui direttamente:
+Quando l'utente dice `"INIZIO SESSIONE"`, esegui direttamente:
+
+1. Leggi `ltm/runtime/last-recall.md` e `ltm/runtime/active-context.json` (oppure `python ltm/bin/ltm.py files --limit 10` / `sessions --limit 5` / `health`).
+2. Leggi `docs/README.md` e i file in `docs/` pertinenti al task.
+3. Attiva tutte le direttive operative (`correggi sempre`, backup `scripts/backup.ps1` prima di ogni modifica, mai scripting inline/`tmp/`, Caveman Mode) e riassumi contesto attivo, thread aperti e prossimi passi.
+
+## Workflow di fine sessione ("FINE SESSIONE")
+
+Quando l'utente dice `"FINE SESSIONE"`, esegui direttamente:
 
 1. Leggi i file di documentazione in `docs/` pertinenti (incluso `docs/lessons.md` se presente).
 2. Identifica cosa è stato imparato/sviluppato nella sessione (procedure, errori scoperti, workaround, modifiche architetturali).

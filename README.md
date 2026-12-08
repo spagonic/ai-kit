@@ -38,7 +38,7 @@ Quando applichi la skill a un progetto, viene creata una struttura standard rico
 
 | File / Cartella | Scopo | Harness supportati |
 |---|---|---|
-| `AGENTS.md` | Fonte unica di verità: regole operative, driver LTM, schema `docs/`, workflow `"ABBIAMO FINITO"` | Antigravity, Codex, Cursor, Kiro, Copilot |
+| `AGENTS.md` | Fonte unica di verità: regole operative, driver LTM, schema `docs/`, workflow `"INIZIO SESSIONE"` / `"FINE SESSIONE"` | Antigravity, Codex, Cursor, Kiro, Copilot |
 | `CLAUDE.md` | Wrapper `@AGENTS.md` | Claude Code |
 | `.github/copilot-instructions.md` | Puntatore a `AGENTS.md` | GitHub Copilot |
 | `docs/` | Documentazione enterprise strutturata (`README.md`, `architecture.md`, `decisions.md`, `lessons.md`, `runbook.md`, `glossary.md`, `security.md`, `handoffs/`, `ltm-operations.md`) | Tutti (condivisa via Git) |
@@ -64,7 +64,7 @@ Quando applichi la skill a un progetto, viene creata una struttura standard rico
 ## Regole operative incluse in `AGENTS.md`
 
 - **Correggi sempre i problemi rilevati**: fix diretto per bug, inconsistenze, duplicati, riferimenti obsoleti e gap verificati (conferma solo per azioni distruttive/irreversibili o analisi pure).
-- **Backup automatico fuori Git (`scripts/backup.ps1`)**: eseguito prima di ogni modifica in `~/.ai-kit-backups/<progetto>/`; a fine sessione (`"ABBIAMO FINITO"`) verifica i backup > 7 giorni (`-CheckOld -RetentionDays 7`) e chiede all'utente se svecchiarli (`-Prune`).
+- **Backup automatico fuori Git (`scripts/backup.ps1`)**: eseguito prima di ogni modifica in `~/.ai-kit-backups/<progetto>/`; a fine sessione (`"FINE SESSIONE"`) verifica i backup > 7 giorni (`-CheckOld -RetentionDays 7`) e chiede all'utente se svecchiarli (`-Prune`).
 - **Mai scripting inline**: script temporanei sempre ingegnerizzati e parametrici in `tmp/` (gitignored), da promuovere in `scripts/` a fine sessione se utili.
 - **Caveman Mode**: risposte telegrafiche ad alta efficienza token (disattivabile con `"stop caveman"`).
 

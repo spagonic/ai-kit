@@ -495,13 +495,22 @@ def render_ai_kit_block(cfg: dict[str, Any]) -> str:
         if cfg.get("enable_team_mcp", False):
             parts.append(f"- **Condivisione live Git (MCP)**: `team-memory` su branch `{cfg.get('team_memory_branch', 'main')}`.")
         parts.append("")
-        parts.append("### Inizio sessione")
+        parts.append("### Workflow di inizio sessione (\"INIZIO SESSIONE\")")
+        parts.append("Quando l'utente dice `\"INIZIO SESSIONE\"`, esegui direttamente:")
+        init_idx = 1
         if cfg.get("enable_ltm", True):
-            parts.append("- Leggi `ltm/runtime/last-recall.md` e `ltm/runtime/active-context.json`, oppure esegui `python ltm/bin/ltm.py files --limit 10` / `sessions --limit 5` / `search \"<termine>\"`.")
+            parts.append(f"{init_idx}. Leggi `ltm/runtime/last-recall.md` e `ltm/runtime/active-context.json`, oppure esegui `python ltm/bin/ltm.py files --limit 10` / `sessions --limit 5` / `health`.")
+            init_idx += 1
+        if cfg.get("enable_enterprise_docs", True):
+            parts.append(f"{init_idx}. Leggi `docs/README.md` e i file `docs/` pertinenti.")
+            init_idx += 1
         if cfg.get("enable_team_mcp", False):
-            parts.append("- Chiama `team_recall` su `team-memory-mcp` per leggere decisioni, lezioni e handoff live del team.")
+            parts.append(f"{init_idx}. Chiama `team_recall` su `team-memory-mcp` per leggere decisioni, lezioni e handoff live del team.")
+            init_idx += 1
+        parts.append(f"{init_idx}. Attiva direttive operative (`correggi sempre`, backup `scripts/backup.ps1`, mai scripting inline/`tmp/`, Caveman Mode) e riassumi contesto, thread aperti e prossimi passi.")
         parts.append("")
-        parts.append("### Workflow di fine sessione (\"ABBIAMO FINITO\")")
+        parts.append("### Workflow di fine sessione (\"FINE SESSIONE\")")
+        parts.append("Quando l'utente dice `\"FINE SESSIONE\"`, esegui direttamente:")
         parts.append("1. Leggi i file pertinenti in `docs/` (`docs/README.md`, `docs/decisions.md`, `docs/lessons.md`, `docs/architecture.md`, `docs/runbook.md`).")
         parts.append("2. Aggiorna `docs/` rispettando **esclusivamente** i template esistenti (senza file sparsi) e rimuovi duplicati/obsoleti.")
         step_idx = 3

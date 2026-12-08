@@ -13,7 +13,7 @@ This skill standardizes any project so it works identically across **Antigravity
 
 ## Target Structure
 
-- `AGENTS.md`: Single source of truth for workspace rules, LTM recall/checkpoint/regenerate driver, `"ABBIAMO FINITO"` end-of-session workflow, and `docs/` map.
+- `AGENTS.md`: Single source of truth for workspace rules, LTM recall/checkpoint/regenerate driver, `"INIZIO SESSIONE"` / `"FINE SESSIONE"` workflows, and `docs/` map.
 - `CLAUDE.md`: `@AGENTS.md` wrapper for Claude Code.
 - `.github/copilot-instructions.md`: Pointer to `AGENTS.md` for GitHub Copilot.
 - `docs/`: Enterprise documentation structure (`README.md`, `architecture.md`, `decisions.md`, `lessons.md`, `runbook.md`, `glossary.md`, `security.md`, `handoffs/`, `ltm-operations.md`), plus migrated steering docs (without `.kiro` frontmatter) and `docs/specs/` (if specs existed).
@@ -43,7 +43,7 @@ python "C:\Users\carlo\.agents\skills\ai-kit\scripts\ai_kit_setup.py" "<PROJECT_
 5. Scaffolds missing enterprise documentation templates in `docs/` (`architecture.md`, `decisions.md`, `lessons.md`, `runbook.md`, `glossary.md`, `security.md`, `handoffs/`, `README.md`) without overwriting existing files.
 6. Patches `.gitignore` with the `ltm/` and `.ai-kit-backup/` ignore block if missing.
 7. Creates or upgrades `AGENTS.md` (with `docs/` map, structured team rules, and Caveman Mode), `CLAUDE.md`, `.github/copilot-instructions.md`, and `docs/ltm-operations.md`.
-8. Installs `scripts/backup.ps1` for mandatory pre-edit external backups (outside Git) and 7-day retention checks at session end (`"ABBIAMO FINITO"`).
+8. Installs `scripts/backup.ps1` for mandatory pre-edit external backups (outside Git) and 7-day retention checks at session end (`"FINE SESSIONE"`).
 9. Removes `.kiro/` (already backed up and migrated).
 10. Runs `ltm.py regenerate` and `ltm.py validate`.
 

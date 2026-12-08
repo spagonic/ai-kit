@@ -62,6 +62,8 @@ def check_setup_e2e(root: Path) -> None:
             ("Correggi sempre i problemi rilevati" in agents, "missing always-fix rule"),
             ("scripts/backup.ps1" in agents, "missing backup rule"),
             ("Mai scripting inline" in agents, "missing no-inline-scripting rule"),
+            ("INIZIO SESSIONE" in agents, "missing INIZIO SESSIONE keyword"),
+            ("FINE SESSIONE" in agents, "missing FINE SESSIONE keyword"),
             ("RetentionDays 7" in agents, "missing 7-day retention check"),
             ("tmp/" in gitignore, "missing tmp/ in .gitignore"),
         ]
