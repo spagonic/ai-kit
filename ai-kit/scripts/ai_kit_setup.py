@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -24,6 +25,7 @@ from typing import Any
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 RESOURCES = SKILL_ROOT / "resources"
+AI_KIT_VERSION = "1.1.0"
 AI_KIT_CONFIG_FILE = ".ai-kit.json"
 AI_KIT_START = "<!-- AI-KIT:START -->"
 AI_KIT_END = "<!-- AI-KIT:END -->"
@@ -119,9 +121,26 @@ def load_config(project: Path) -> dict[str, Any]:
     return base
 
 
+def compute_resource_hashes() -> dict[str, str]:
+    files = {
+        "ltm/bin/ltm.py": RESOURCES / "ltm.py",
+        "ltm/bin/ltm_web.py": RESOURCES / "ltm_web.py",
+        "scripts/backup.py": RESOURCES / "backup.py",
+        "docs/ltm-operations.md": RESOURCES / "ltm-operations.md",
+    }
+    hashes: dict[str, str] = {}
+    for rel, path in files.items():
+        if path.is_file():
+            hashes[rel] = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+    return hashes
+
+
 def save_config(project: Path, cfg: dict[str, Any]) -> None:
+    payload = dict(cfg)
+    payload["ai_kit_version"] = AI_KIT_VERSION
+    payload["resource_hashes"] = compute_resource_hashes()
     cfg_path = project / AI_KIT_CONFIG_FILE
-    cfg_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    cfg_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 # --- Interactive Prompts ---
@@ -715,6 +734,8 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="Preview changes without modifying files")
     parser.add_argument("--cleanup-legacy", action="store_true", help="Remove legacy rule files after migrating to docs/migrated/")
     parser.add_argument("--no-backup", action="store_true", help="Skip pre-migration backup in .ai-kit-backup/")
+    parser.add_argument("--team-git-url", default="", help="Enable team-memory-mcp with shared Git URL (or set AI_KIT_TEAM_GIT_URL)")
+    parser.add_argument("--team-branch", default="", help="Team memory Git branch (default: main or AI_KIT_TEAM_BRANCH)")
     args = parser.parse_args()
 
     use_interactive = args.interactive or (not args.non_interactive and sys.stdin.isatty())
@@ -734,6 +755,13 @@ def main() -> int:
             cfg["cleanup_legacy"] = True
         if args.no_backup:
             cfg["create_backup"] = False
+        team_url = args.team_git_url.strip() or os.environ.get("AI_KIT_TEAM_GIT_URL", "").strip()
+        team_branch = args.team_branch.strip() or os.environ.get("AI_KIT_TEAM_BRANCH", "").strip()
+        if team_url:
+            cfg["enable_team_mcp"] = True
+            cfg["team_memory_git_url"] = team_url
+        if team_branch:
+            cfg["team_memory_branch"] = team_branch
 
         dry_run = args.dry_run
         if use_interactive:

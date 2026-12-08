@@ -1,19 +1,19 @@
-# Architecture Overview
+# Architettura — AI-KIT Enterprise Core
 
-> Aggiornare questo documento quando cambiano componenti, confini di modulo, integrazioni esterne o vincoli architetturali.
+## Obiettivo
+Standardizzare qualsiasi repository aziendale affinché sia **harness-independent** (Antigravity, Claude Code, GitHub Copilot, Codex, Kiro, Cursor), con memoria personale persistente (`ltm/`), documentazione strutturata (`docs/`), backup automatici fuori Git (`scripts/backup.py`) e memoria condivisa di team su Git (`team-memory-mcp`).
 
-## 1. Contesto e Obiettivo
-<!-- Breve descrizione dello scopo del sistema e dei requisiti principali (scalabilità, sicurezza, SLA, ecc.). -->
-
-## 2. Componenti Principali
-| Componente | Responsabilità | Path / Servizio | Owner |
-|---|---|---|---|
-| _es. API Gateway_ | _Routing e autenticazione_ | `src/gateway/` | _Team Core_ |
-
-## 3. Flussi Dati e Integrazioni
-<!-- Descrivere i flussi principali end-to-end e le dipendenze esterne (DB, code, API di terze parti). -->
-
-## 4. Vincoli e Assunzioni Tecniche
-- **Runtime / Stack**:
-- **Vincoli di sicurezza / rete**:
-- **Debito tecnico noto**:
+## Componenti principali
+1. **Skill distribuibile (`ai-kit/`)**:
+   - `scripts/ai_kit_setup.py`: wizard idempotente e batch multi-repo (`ai_kit_setup.py <repo1> <repo2> --yes`) con supporto `--team-git-url` / `AI_KIT_TEAM_GIT_URL`. Persiste `ai_kit_version` e `resource_hashes` in `.ai-kit.json`.
+   - `scripts/check_install.py`: verifica prerequisiti, skill globali, progetto target, `.mcp.json` e **drift detection** (`--strict` per CI/CD).
+   - `resources/`: `ltm.py`, `ltm_web.py`, `backup.py`, `ltm-operations.md`, `docs_templates/`.
+2. **Memoria LTM (`ltm/`)**:
+   - Ledger JSONL append-only (`ltm/store/*.jsonl`), esclusi da Git.
+   - Runtime sintetico (`last-recall.md` max 400 parole, `active-context.json` max 8KB) per evitare saturazione del contesto.
+   - Web UI locale (`ltm/bin/ltm_web.py`) + comandi `delete`, `harmonize`, `compact`, `regenerate`.
+3. **Live Team Memory (`team-memory-mcp/`)**:
+   - Server MCP stdio `stdlib-only` backed da repository Git separato (o branch dedicato), con redazione segreti automatica e retry `rebase` su push concorrenti.
+4. **Safety & Governance**:
+   - `scripts/backup.py`: snapshot timestampati **fuori Git** (`~/.ai-kit-backups/<progetto>-<hash>/`) prima di ogni modifica + check retention 7 giorni a `"FINE SESSIONE"`.
+   - `tmp/` gitignored per script temporanei ingegnerizzati (vietato scripting inline; promozione a `scripts/` a `"FINE SESSIONE"`).

@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Enterprise test suite for AI-KIT (stdlib unittest)."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class AIKitEnterpriseTests(unittest.TestCase):
+    def test_01_setup_idempotent_team_mcp_and_drift(self) -> None:
+        setup_py = ROOT / "ai-kit" / "scripts" / "ai_kit_setup.py"
+        check_py = ROOT / "ai-kit" / "scripts" / "check_install.py"
+
+        with tempfile.TemporaryDirectory(prefix="aikit-test-") as tmp:
+            proj = Path(tmp) / "repo"
+            proj.mkdir()
+            (proj / "AGENTS.md").write_text("# Custom Header\n\nKeep this rule.\n", encoding="utf-8")
+
+            r1 = subprocess.run(
+                [
+                    sys.executable,
+                    str(setup_py),
+                    str(proj),
+                    "--yes",
+                    "--team-git-url",
+                    "https://example.com/team-mem.git",
+                    "--team-branch",
+                    "team-memory",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertIn('"valid": true', r1.stdout.lower())
+
+            agents = (proj / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertIn("# Custom Header", agents)
+            self.assertIn("Keep this rule.", agents)
+            self.assertIn("INIZIO SESSIONE", agents)
+            self.assertIn("FINE SESSIONE", agents)
+
+            cfg = json.loads((proj / ".ai-kit.json").read_text(encoding="utf-8"))
+            self.assertEqual(cfg.get("ai_kit_version"), "1.1.0")
+            self.assertIn("ltm/bin/ltm.py", cfg.get("resource_hashes", {}))
+            self.assertTrue((proj / ".mcp.json").is_file())
+
+            # Strict check_install passes when synced
+            chk_ok = subprocess.run(
+                [sys.executable, str(check_py), "--skills-root", str(ROOT), "--project", str(proj), "--strict"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(chk_ok.returncode, 0, chk_ok.stdout + chk_ok.stderr)
+
+            # Introduce drift in ltm.py -> strict check must fail
+            (proj / "ltm" / "bin" / "ltm.py").write_text("# drifted\n", encoding="utf-8")
+            chk_drift = subprocess.run(
+                [sys.executable, str(check_py), "--skills-root", str(ROOT), "--project", str(proj), "--strict"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(chk_drift.returncode, 0)
+            self.assertIn("project_drift", chk_drift.stdout)
+
+    def test_02_backup_create_list_check_old_and_prune(self) -> None:
+        backup_py = ROOT / "scripts" / "backup.py"
+        with tempfile.TemporaryDirectory(prefix="aikit-bk-") as tmp:
+            tmp_path = Path(tmp)
+            proj = tmp_path / "proj"
+            bk_root = tmp_path / "backups"
+            proj.mkdir()
+            (proj / "app.py").write_text("print('ok')\n", encoding="utf-8")
+
+            res = subprocess.run(
+                [sys.executable, str(backup_py), "--project", str(proj), "--backup-root", str(bk_root), "--reason", "unit"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            payload = json.loads(res.stdout)
+            self.assertEqual(payload["action"], "backup")
+            self.assertEqual(payload["files_count"], 1)
+
+            # Create an artificial 10-day-old backup folder
+            container = Path(payload["backup_path"]).parent
+            old_dir = container / "20200101-000000"
+            old_dir.mkdir()
+            (old_dir / "old.txt").write_text("old", encoding="utf-8")
+
+            chk = subprocess.run(
+                [sys.executable, str(backup_py), "--project", str(proj), "--backup-root", str(bk_root), "--check-old", "--retention-days", "7"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            chk_data = json.loads(chk.stdout)
+            self.assertEqual(chk_data["old_count"], 1)
+
+            pruned = subprocess.run(
+                [sys.executable, str(backup_py), "--project", str(proj), "--backup-root", str(bk_root), "--prune", "--retention-days", "7"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            pruned_data = json.loads(pruned.stdout)
+            self.assertEqual(pruned_data["removed"], ["20200101-000000"])
+            self.assertFalse(old_dir.exists())
+
+    def test_03_ltm_delete_harmonize_and_web_api(self) -> None:
+        setup_py = ROOT / "ai-kit" / "scripts" / "ai_kit_setup.py"
+        with tempfile.TemporaryDirectory(prefix="aikit-ltm-") as tmp:
+            proj = Path(tmp) / "proj"
+            proj.mkdir()
+            subprocess.run([sys.executable, str(setup_py), str(proj), "--yes"], capture_output=True, check=True)
+
+            ltm_py = proj / "ltm" / "bin" / "ltm.py"
+            # Add duplicate + conflicting checkpoints
+            for summary, files in [
+                ("Same summary", "a.py"),
+                ("Same summary", "a.py"),
+                ("Different summary on same file", "a.py"),
+                ("Unwanted entry", "junk.py"),
+            ]:
+                subprocess.run(
+                    [sys.executable, str(ltm_py), "checkpoint", "--summary", summary, "--files", files],
+                    cwd=str(proj),
+                    capture_output=True,
+                    check=True,
+                )
+
+            # Delete junk entry via CLI
+            del_res = subprocess.run(
+                [sys.executable, str(ltm_py), "delete", "--store", "checkpoints", "--match", "Unwanted", "--confirm"],
+                cwd=str(proj),
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertIn("chk_000004", del_res.stdout)
+
+            # Harmonize (dedupes the 2 identical summaries, flags conflict on a.py)
+            harm_res = subprocess.run(
+                [sys.executable, str(ltm_py), "harmonize", "--keep-last", "20", "--confirm"],
+                cwd=str(proj),
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            harm_json = json.loads(harm_res.stdout.splitlines()[-1])
+            self.assertEqual(harm_json["harmonized"]["duplicate_ids"], ["chk_000001"])
+            self.assertEqual(harm_json["harmonized"]["kept_checkpoints_count"], 2)
+            self.assertEqual(len(harm_json["harmonized"]["conflicts"]), 1)
+
+            # Test ltm_web HTTP API on ephemeral port
+            sys.path.insert(0, str(proj / "ltm" / "bin"))
+            try:
+                import ltm_web  # type: ignore
+                from http.server import ThreadingHTTPServer
+
+                server = ThreadingHTTPServer(("127.0.0.1", 0), ltm_web.make_handler(proj))
+                port = server.server_address[1]
+                t = threading.Thread(target=server.serve_forever, daemon=True)
+                t.start()
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=5) as resp:
+                        state = json.loads(resp.read().decode("utf-8"))
+                    self.assertEqual(len(state["stores"]["checkpoints"]), 2)
+                    self.assertEqual(len(state["harmonize_preview"]["conflicts"]), 1)
+                finally:
+                    server.shutdown()
+                    server.server_close()
+            finally:
+                sys.path.pop(0)
+
+
+if __name__ == "__main__":
+    unittest.main()

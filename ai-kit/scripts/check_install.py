@@ -9,6 +9,7 @@ target project setup (AGENTS.md, docs/, scripts/backup.py, .gitignore, LTM).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess
@@ -133,7 +134,7 @@ def check_mcp(mcp_server: Path | None) -> list[dict[str, Any]]:
     return [check_item("team_memory_mcp", passed, detail)]
 
 
-def check_project(project: Path) -> list[dict[str, Any]]:
+def check_project(project: Path, skills_root: Path | None = None, strict: bool = False) -> list[dict[str, Any]]:
     results: list[dict[str, Any]] = []
     if not project.is_dir():
         return [check_item("project_dir", False, f"directory not found: {project}")]
@@ -218,6 +219,54 @@ def check_project(project: Path) -> list[dict[str, Any]]:
     else:
         results.append(check_item("project_ltm_py", False, f"missing {ltm_py}"))
 
+    if skills_root:
+        res_dir = skills_root / "ai-kit" / "resources"
+        pairs = {
+            "ltm/bin/ltm.py": res_dir / "ltm.py",
+            "ltm/bin/ltm_web.py": res_dir / "ltm_web.py",
+            "scripts/backup.py": res_dir / "backup.py",
+            "docs/ltm-operations.md": res_dir / "ltm-operations.md",
+        }
+        drifted = []
+        for rel, src in pairs.items():
+            dest = project / rel
+            if src.is_file() and dest.is_file():
+                if hashlib.sha256(src.read_bytes()).hexdigest() != hashlib.sha256(dest.read_bytes()).hexdigest():
+                    drifted.append(rel)
+            elif src.is_file() and not dest.is_file():
+                drifted.append(f"{rel} (missing)")
+        results.append(
+            check_item(
+                "project_drift",
+                len(drifted) == 0,
+                "in sync with ai-kit skill" if not drifted else f"outdated/missing vs ai-kit: {drifted}",
+                required=strict,
+            )
+        )
+
+    ai_cfg_path = project / ".ai-kit.json"
+    if ai_cfg_path.is_file():
+        try:
+            ai_cfg = json.loads(ai_cfg_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            ai_cfg = {}
+        if ai_cfg.get("enable_team_mcp"):
+            mcp_json = project / ".mcp.json"
+            mcp_ok = False
+            if mcp_json.is_file():
+                try:
+                    mcp_data = json.loads(mcp_json.read_text(encoding="utf-8"))
+                    mcp_ok = "team-memory" in (mcp_data.get("mcpServers") or {})
+                except json.JSONDecodeError:
+                    mcp_ok = False
+            results.append(
+                check_item(
+                    "project_mcp_json",
+                    mcp_ok,
+                    ".mcp.json has team-memory" if mcp_ok else ".mcp.json missing or lacks team-memory",
+                )
+            )
+
     return results
 
 
@@ -226,6 +275,7 @@ def main() -> int:
     parser.add_argument("--skills-root", type=Path, help="Global skills directory (default: ~/.agents/skills)")
     parser.add_argument("--project", type=Path, help="Optional target project path to verify")
     parser.add_argument("--with-mcp", action="store_true", help="Also run team-memory-mcp --selftest")
+    parser.add_argument("--strict", action="store_true", help="Fail if project files drifted from installed ai-kit skill")
     parser.add_argument("--json", action="store_true", help="Output JSON report")
     args = parser.parse_args()
 
@@ -238,7 +288,7 @@ def main() -> int:
     if args.with_mcp:
         checks.extend(check_mcp(find_mcp_server(script_path, skills_root)))
     if args.project:
-        checks.extend(check_project(args.project.resolve()))
+        checks.extend(check_project(args.project.resolve(), skills_root=skills_root, strict=args.strict))
 
     failed_required = [c for c in checks if c["required"] and not c["ok"]]
     overall_ok = len(failed_required) == 0
