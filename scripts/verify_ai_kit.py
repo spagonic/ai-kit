@@ -20,9 +20,11 @@ def check_syntax(root: Path) -> None:
     targets = [
         root / "ai-kit" / "scripts" / "ai_kit_setup.py",
         root / "ai-kit" / "scripts" / "check_install.py",
+        root / "ai-kit" / "resources" / "backup.py",
         root / "ai-kit" / "resources" / "ltm.py",
         root / "ltm" / "bin" / "ltm.py",
         root / "team-memory-mcp" / "server.py",
+        root / "scripts" / "backup.py",
         root / "scripts" / "build_dist.py",
     ]
     for path in targets:
@@ -59,13 +61,13 @@ def check_setup_e2e(root: Path) -> None:
         agents = (proj / "AGENTS.md").read_text(encoding="utf-8")
         gitignore = (proj / ".gitignore").read_text(encoding="utf-8")
         required_checks = [
-            ((proj / "scripts" / "backup.ps1").exists(), "missing scripts/backup.ps1"),
+            ((proj / "scripts" / "backup.py").exists(), "missing scripts/backup.py"),
             ("Correggi sempre i problemi rilevati" in agents, "missing always-fix rule"),
-            ("scripts/backup.ps1" in agents, "missing backup rule"),
+            ("scripts/backup.py" in agents, "missing backup rule"),
             ("Mai scripting inline" in agents, "missing no-inline-scripting rule"),
             ("INIZIO SESSIONE" in agents, "missing INIZIO SESSIONE keyword"),
             ("FINE SESSIONE" in agents, "missing FINE SESSIONE keyword"),
-            ("RetentionDays 7" in agents, "missing 7-day retention check"),
+            ("--retention-days 7" in agents, "missing 7-day retention check"),
             ("tmp/" in gitignore, "missing tmp/ in .gitignore"),
         ]
         for ok, msg in required_checks:

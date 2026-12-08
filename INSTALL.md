@@ -8,7 +8,6 @@ Guida operativa per installare **AI-KIT** (`ai-kit` + `caveman` + `team-memory-m
 
 - **Python 3.10+** nel `PATH` (nessuna dipendenza esterna: tutto usa la stdlib Python).
 - **Git** nel `PATH` (richiesto per `team-memory-mcp` e consigliato per LTM).
-- **PowerShell** (`pwsh` o `powershell.exe` su Windows) per `scripts/backup.ps1`.
 
 ---
 
@@ -91,7 +90,7 @@ Esegui il wizard interattivo (salva le scelte in `.ai-kit.json`, supporta `--yes
 - **Migrazione legacy/Kiro**: `.kiro/` → `docs/` e `docs/specs/`, `.cursorrules`/`.windsurfrules`/`GEMINI.md` → `docs/migrated/`.
 - **Memoria LTM**: inizializza `ltm/` in modalità `agent-managed` (preservando eventuali `ltm/store/*.jsonl`).
 - **Documentazione enterprise**: crea i template mancanti in `docs/` (`README.md`, `architecture.md`, `decisions.md`, `lessons.md`, `runbook.md`, `glossary.md`, `security.md`, `handoffs/README.md`, `ltm-operations.md`).
-- **Script backup esterno**: installa `scripts/backup.ps1` (salva backup **fuori Git** in `~/.ai-kit-backups/<progetto>/`).
+- **Script backup esterno**: installa `scripts/backup.py` (multipiattaforma, salva backup **fuori Git** in `~/.ai-kit-backups/<progetto>/`).
 - **Regole cross-harness**: crea/aggiorna `AGENTS.md` (con `"INIZIO SESSIONE"`, `"FINE SESSIONE"`, `"correggi sempre"`, backup obbligatorio, mai scripting inline/`tmp/`, Caveman Mode), `CLAUDE.md`, `.github/copilot-instructions.md` e `.gitignore`.
 
 ---
@@ -104,7 +103,7 @@ python "$HOME/.agents/skills/ai-kit/scripts/check_install.py" --project "<PERCOR
 
 *(Su Windows PowerShell usa `$env:USERPROFILE\.agents\skills\ai-kit\scripts\check_install.py`.)*
 
-Controlla automaticamente `AGENTS.md`, `scripts/backup.ps1` (`-CheckOld`), `.gitignore`, `docs/`, `ltm.py health`, `ltm.py validate` e `ltm.py selftest`.
+Controlla automaticamente `AGENTS.md`, `scripts/backup.py` (`--check-old`), `.gitignore`, `docs/`, `ltm.py health`, `ltm.py validate` e `ltm.py selftest`.
 
 ---
 

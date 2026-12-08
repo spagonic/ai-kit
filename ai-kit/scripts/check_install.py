@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """check_install.py — Post-installation & project health check for AI-KIT.
 
-Verifies prerequisites (Python 3.10+, Git, PowerShell), installed AI-KIT skills
+Verifies prerequisites (Python 3.10+, Git), installed AI-KIT skills
 (ai-kit, caveman), optional team-memory-mcp selftest, and (if --project is given)
-target project setup (AGENTS.md, docs/, scripts/backup.ps1, .gitignore, LTM).
+target project setup (AGENTS.md, docs/, scripts/backup.py, .gitignore, LTM).
 """
 
 from __future__ import annotations
@@ -18,6 +18,14 @@ from typing import Any
 
 
 def parse_last_json(text: str) -> dict[str, Any]:
+    stripped = text.strip()
+    if stripped.startswith("{") and stripped.endswith("}"):
+        try:
+            data = json.loads(stripped)
+            if isinstance(data, dict):
+                return data
+        except json.JSONDecodeError:
+            pass
     for line in reversed(text.splitlines()):
         line = line.strip()
         if line.startswith("{") and line.endswith("}"):
@@ -81,16 +89,6 @@ def check_prerequisites() -> list[dict[str, Any]]:
         results.append(check_item("git", rc == 0, out or err or git_bin))
     else:
         results.append(check_item("git", False, "git not found in PATH"))
-
-    ps_bin = shutil.which("pwsh") or shutil.which("powershell")
-    results.append(
-        check_item(
-            "powershell",
-            ps_bin is not None,
-            ps_bin or "pwsh/powershell not found in PATH (needed for scripts/backup.ps1)",
-            required=sys.platform.startswith("win"),
-        )
-    )
     return results
 
 
@@ -102,7 +100,7 @@ def check_skills(skills_root: Path) -> list[dict[str, Any]]:
         ai_kit_dir / "scripts" / "ai_kit_setup.py",
         ai_kit_dir / "scripts" / "check_install.py",
         ai_kit_dir / "resources" / "ltm.py",
-        ai_kit_dir / "resources" / "backup.ps1",
+        ai_kit_dir / "resources" / "backup.py",
         ai_kit_dir / "resources" / "ltm-operations.md",
         ai_kit_dir / "resources" / "docs_templates" / "README.md",
     ]
@@ -145,7 +143,7 @@ def check_project(project: Path) -> list[dict[str, Any]]:
         text = agents.read_text(encoding="utf-8", errors="replace")
         markers = [
             "Correggi sempre i problemi rilevati",
-            "scripts/backup.ps1",
+            "scripts/backup.py",
             "Mai scripting inline",
             "INIZIO SESSIONE",
             "FINE SESSIONE",
@@ -161,23 +159,23 @@ def check_project(project: Path) -> list[dict[str, Any]]:
     else:
         results.append(check_item("project_AGENTS_md", False, f"missing {agents}"))
 
-    backup_ps1 = project / "scripts" / "backup.ps1"
+    backup_py = project / "scripts" / "backup.py"
     results.append(
         check_item(
-            "project_backup_ps1",
-            backup_ps1.is_file(),
-            str(backup_ps1) if backup_ps1.is_file() else f"missing {backup_ps1}",
+            "project_backup_py",
+            backup_py.is_file(),
+            str(backup_py) if backup_py.is_file() else f"missing {backup_py}",
         )
     )
 
-    ps_bin = shutil.which("pwsh") or shutil.which("powershell")
-    if backup_ps1.is_file() and ps_bin:
-        cmd = [ps_bin, "-NoProfile"]
-        if Path(ps_bin).stem.lower() == "powershell":
-            cmd.extend(["-ExecutionPolicy", "Bypass"])
-        cmd.extend(["-File", str(backup_ps1), "-CheckOld", "-RetentionDays", "7"])
-        rc, out, err = run_cmd(cmd, cwd=project, timeout=15)
-        ok = rc == 0 and '"action": "check_old"' in out
+    if backup_py.is_file():
+        rc, out, err = run_cmd(
+            [sys.executable, str(backup_py), "--check-old", "--retention-days", "7"],
+            cwd=project,
+            timeout=15,
+        )
+        data = parse_last_json(out)
+        ok = rc == 0 and data.get("action") == "check_old"
         results.append(check_item("project_backup_checkold", ok, "check_old OK" if ok else (err or out)))
 
     gitignore = project / ".gitignore"

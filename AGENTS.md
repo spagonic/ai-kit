@@ -6,7 +6,7 @@ Istruzioni condivise per qualsiasi AI coding agent/harness (Antigravity, Claude 
 
 1. **Correggi sempre i problemi rilevati**: quando individui bug, inconsistenze, duplicati, riferimenti obsoleti o gap tecnici verificati, correggili direttamente invece di limitarti a segnalarli (chiedi conferma solo per azioni distruttive o irreversibili).
 2. **Analisi esplicita**: se l'utente chiede solo di analizzare/verificare senza modifiche, resta in sola lettura.
-3. **Backup automatico prima di ogni modifica (fuori Git)**: prima di qualsiasi modifica ai file di progetto, esegui `pwsh -NoProfile -File scripts/backup.ps1 -Reason "<motivo>"` (su PowerShell 5.1: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1 -Reason "<motivo>"`). I backup sono salvati fuori dal repository Git (`~/.ai-kit-backups/<progetto>/`).
+3. **Backup automatico prima di ogni modifica (fuori Git)**: prima di qualsiasi modifica ai file di progetto, esegui `python scripts/backup.py --reason "<motivo>"`. I backup sono salvati fuori dal repository Git (`~/.ai-kit-backups/<progetto>/`).
 4. **Mai scripting inline — Script ingegnerizzati in `tmp/`**: non eseguire script inline (`python -c`, one-liner complessi). Crea sempre script temporanei in `tmp/` (ignorata da Git) ingegnerizzati, parametrici, riutilizzabili e con documentazione automatica (`--help` / `Get-Help`, docstring/`.SYNOPSIS`).
 5. **Consultare `docs/` prima di operare**: leggere la documentazione di progetto pertinente prima di modificare codice o configurazioni.
 6. **Aggiornare `docs/` dopo scoperte**: mantenere allineata la documentazione di progetto seguendo i template strutturati.
@@ -30,7 +30,7 @@ Quando l'utente dice `"INIZIO SESSIONE"`, esegui direttamente:
 
 1. Leggi `ltm/runtime/last-recall.md` e `ltm/runtime/active-context.json` (oppure `python ltm/bin/ltm.py files --limit 10` / `sessions --limit 5` / `health`).
 2. Leggi `docs/README.md` e i file in `docs/` pertinenti al task.
-3. Attiva tutte le direttive operative (`correggi sempre`, backup `scripts/backup.ps1` prima di ogni modifica, mai scripting inline/`tmp/`, Caveman Mode) e riassumi contesto attivo, thread aperti e prossimi passi.
+3. Attiva tutte le direttive operative (`correggi sempre`, backup `scripts/backup.py` prima di ogni modifica, mai scripting inline/`tmp/`, Caveman Mode) e riassumi contesto attivo, thread aperti e prossimi passi.
 
 ## Workflow di fine sessione ("FINE SESSIONE")
 
@@ -41,7 +41,7 @@ Quando l'utente dice `"FINE SESSIONE"`, esegui direttamente:
 3. Aggiorna la documentazione in `docs/` e rimuovi eventuali informazioni obsolete o duplicate.
 4. Salva checkpoint e rigenera il runtime in `ltm/`.
 5. Valuta gli script in `tmp/`: se utili al progetto, promuovili a script strutturali in `scripts/` con documentazione ed esempi d'uso in `docs/` (altrimenti rimuovili).
-6. Controlla i backup più vecchi di 1 settimana (`pwsh -NoProfile -File scripts/backup.ps1 -CheckOld -RetentionDays 7`) e **chiedi sempre all'utente** se svecchiarli (`-Prune`) oppure mantenerli.
+6. Controlla i backup più vecchi di 1 settimana (`python scripts/backup.py --check-old --retention-days 7`) e **chiedi sempre all'utente** se svecchiarli (`--prune`) oppure mantenerli.
 
 ## Documentazione e componenti del progetto
 

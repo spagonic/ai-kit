@@ -10,7 +10,7 @@ Kit completo, **zero-dipendenze** (Python 3.10+ stdlib), per rendere qualsiasi p
 
 ## 1. Installazione iniziale (prima volta sul PC)
 
-> **Prerequisiti**: Python 3.10+, Git nel `PATH`, PowerShell (`pwsh` o `powershell.exe` su Windows) per `scripts/backup.ps1`.
+> **Prerequisiti**: Python 3.10+ e Git nel `PATH` (nessuna dipendenza esterna: tutto usa la stdlib Python).
 
 1. **Scarica AI-KIT**: clona questo repository (`git clone https://github.com/spagonic/ai-kit.git`) oppure estrai `dist/ai-kit.zip`.
 2. **Installa le skill globali (`ai-kit` + `caveman`)**:
@@ -67,11 +67,11 @@ Per tutti i dettagli (inclusa l'installazione locale a un singolo progetto), ved
 ## 3. Uso quotidiano e regole operative
 
 - **Avvio sessione (`"INIZIO SESSIONE"`)**: l'agente legge `ltm/runtime/` e `docs/`, sincronizza `team_recall` (se attivo), attiva tutte le direttive e riassume contesto, thread aperti e prossimi passi.
-- **Chiusura sessione (`"FINE SESSIONE"`)**: l'agente aggiorna `docs/`, salva checkpoint LTM + `regenerate`, valuta/promuove gli script in `tmp/` e controlla i backup > 7 giorni (`-CheckOld -RetentionDays 7`) chiedendo se svecchiarli (`-Prune`).
+- **Chiusura sessione (`"FINE SESSIONE"`)**: l'agente aggiorna `docs/`, salva checkpoint LTM + `regenerate`, valuta/promuove gli script in `tmp/` e controlla i backup > 7 giorni (`--check-old --retention-days 7`) chiedendo se svecchiarli (`--prune`).
 
 ### Regole incluse in `AGENTS.md`
 - **Correggi sempre i problemi rilevati**: fix diretto per bug, inconsistenze, duplicati, riferimenti obsoleti e gap verificati (conferma solo per azioni distruttive/irreversibili o analisi pure).
-- **Backup automatico fuori Git (`scripts/backup.ps1`)**: eseguito prima di ogni modifica ai file di progetto in `~/.ai-kit-backups/<progetto>/`.
+- **Backup automatico fuori Git (`scripts/backup.py`)**: eseguito prima di ogni modifica ai file di progetto in `~/.ai-kit-backups/<progetto>/`.
 - **Mai scripting inline**: script temporanei sempre ingegnerizzati e parametrici in `tmp/` (gitignored), da promuovere in `scripts/` a fine sessione se utili.
 - **Caveman Mode**: risposte telegrafiche ad alta efficienza token (disattivabile con `"stop caveman"`).
 
@@ -86,7 +86,7 @@ Per tutti i dettagli (inclusa l'installazione locale a un singolo progetto), ved
 | `.github/copilot-instructions.md` | Puntatore a `AGENTS.md` | GitHub Copilot |
 | `docs/` | Documentazione enterprise (`README.md`, `architecture.md`, `decisions.md`, `lessons.md`, `runbook.md`, `glossary.md`, `security.md`, `handoffs/`, `ltm-operations.md`) | Tutti (condivisa via Git) |
 | `ltm/` | Ledger JSONL locali (`store/`), runtime (`last-recall.md`, `active-context.json`) e CLI `ltm/bin/ltm.py` (`mode: "agent-managed"`) | Tutti + uso da terminale |
-| `scripts/backup.ps1` | Backup esterno automatico (fuori Git) + check retention 7 giorni | Tutti |
+| `scripts/backup.py` | Backup esterno automatico multipiattaforma (fuori Git) + check retention 7 giorni | Tutti |
 | `team-memory-mcp` | Server MCP per recall/publish *live* su repository Git condiviso | Client MCP (Antigravity, Claude Code, Cursor, VS Code) |
 | `.gitignore` | Esclude dati locali privati (`ltm/store/*.jsonl`, `ltm/runtime/*`, `ltm/reports/*`, `ltm/snapshots/*`, `.ai-kit-backup/`, `tmp/`, `__pycache__/`) | Git |
 
@@ -102,7 +102,7 @@ AI-KIT/
 │   │   ├── ai_kit_setup.py                   # Wizard idempotente (backup, migrazione ibrida, docs enterprise, LTM)
 │   │   └── check_install.py                  # Verifica prerequisiti, skill installate, MCP e progetto target
 │   └── resources/
-│       ├── backup.ps1                        # Script backup esterno (fuori Git) + check retention 7 giorni
+│       ├── backup.py                         # Script backup esterno multipiattaforma (fuori Git) + check retention 7 giorni
 │       ├── ltm.py                            # CLI Python stdlib-only per la memoria LTM
 │       ├── ltm-operations.md                 # Guida operativa e formato record JSONL
 │       └── docs_templates/                   # Template enterprise (architecture, decisions, lessons, runbook, glossary, security, handoffs)
@@ -112,7 +112,7 @@ AI-KIT/
 │   ├── server.py                             # Server MCP stdio Git-backed (stdlib-only)
 │   └── README.md                             # Configurazione MCP e tool esposti
 ├── scripts/
-│   ├── backup.ps1                            # Backup esterno del repo AI-KIT
+│   ├── backup.py                             # Backup esterno del repo AI-KIT (multipiattaforma)
 │   ├── build_dist.py                         # Rigenera dist/ai-kit.zip e sincronizza le skill globali
 │   └── verify_ai_kit.py                      # Verifica sintassi, ZIP parity e setup E2E
 ├── dist/ai-kit.zip                           # Pacchetto pronto per la distribuzione

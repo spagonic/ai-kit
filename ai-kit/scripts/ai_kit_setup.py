@@ -59,7 +59,7 @@ BACKUP_TARGETS = [
     "ltm/bin/ltm.py",
     "ltm/README.md",
     "ltm/store",
-    "scripts/backup.ps1",
+    "scripts/backup.py",
 ]
 
 
@@ -446,14 +446,17 @@ def scaffold_enterprise_docs(project: Path, dry_run: bool = False) -> list[str]:
 
 
 def install_backup_script(project: Path, dry_run: bool = False) -> str | None:
-    src = RESOURCES / "backup.ps1"
+    src = RESOURCES / "backup.py"
     if not src.exists():
         return None
     dest_dir = project / "scripts"
-    dest = dest_dir / "backup.ps1"
+    dest = dest_dir / "backup.py"
     if not dry_run:
         dest_dir.mkdir(exist_ok=True)
         shutil.copy2(src, dest)
+        legacy_ps1 = dest_dir / "backup.ps1"
+        if legacy_ps1.exists():
+            legacy_ps1.unlink()
     return str(dest.relative_to(project)).replace("\\", "/")
 
 
@@ -481,7 +484,7 @@ def render_ai_kit_block(cfg: dict[str, Any]) -> str:
     parts.append("## Direttive operative AI-KIT (Obbligatorie)")
     parts.append("")
     parts.append("- **Correggi sempre i problemi rilevati**: quando individui bug, inconsistenze, duplicati, riferimenti obsoleti o gap tecnici verificati, correggili direttamente invece di limitarti a segnalarli (chiedi conferma solo per azioni distruttive/irreversibili o analisi pure).")
-    parts.append("- **Backup automatico prima di ogni modifica (fuori Git)**: prima di qualsiasi modifica ai file di progetto, esegui `pwsh -NoProfile -File scripts/backup.ps1 -Reason \"<motivo>\"` (su Windows PowerShell 5.1: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1 -Reason \"<motivo>\"`). I backup sono salvati fuori dal repository Git (`~/.ai-kit-backups/<progetto>/`).")
+    parts.append("- **Backup automatico prima di ogni modifica (fuori Git)**: prima di qualsiasi modifica ai file di progetto, esegui `python scripts/backup.py --reason \"<motivo>\"`. I backup sono salvati fuori dal repository Git (`~/.ai-kit-backups/<progetto>/`).")
     parts.append("- **Mai scripting inline — Script ingegnerizzati in `tmp/`**: non eseguire script inline (`python -c`, one-liner complessi). Crea sempre script temporanei in `tmp/` (gitignored) ingegnerizzati, parametrici, riutilizzabili e con documentazione automatica (`--help` / `Get-Help`, docstring/`.SYNOPSIS`).")
     parts.append("")
 
@@ -522,7 +525,7 @@ def render_ai_kit_block(cfg: dict[str, Any]) -> str:
             step_idx += 1
         parts.append(f"{step_idx}. Valuta gli script in `tmp/`: se utili al progetto, promuovili a script strutturali in `scripts/` con documentazione ed esempi d'uso in `docs/` (altrimenti rimuovili).")
         step_idx += 1
-        parts.append(f"{step_idx}. Controlla i backup più vecchi di 1 settimana (`pwsh -NoProfile -File scripts/backup.ps1 -CheckOld -RetentionDays 7`) e **chiedi sempre all'utente** se svecchiarli (`-Prune`) oppure mantenerli.")
+        parts.append(f"{step_idx}. Controlla i backup più vecchi di 1 settimana (`python scripts/backup.py --check-old --retention-days 7`) e **chiedi sempre all'utente** se svecchiarli (`--prune`) oppure mantenerli.")
 
     if cfg.get("enable_caveman", True):
         level = cfg.get("caveman_level", "full")
@@ -573,7 +576,7 @@ Istruzioni condivise per qualsiasi AI coding agent/harness ({', '.join(cfg.get('
 
 1. **Correggi sempre i problemi rilevati**: quando individui bug, inconsistenze, duplicati, riferimenti obsoleti o gap tecnici verificati, correggili direttamente invece di limitarti a segnalarli (chiedi conferma solo per azioni distruttive o irreversibili).
 2. **Analisi esplicita**: se l'utente chiede solo di analizzare/verificare senza modifiche, resta in sola lettura.
-3. **Backup automatico prima di ogni modifica (fuori Git)**: prima di qualsiasi modifica ai file di progetto, esegui `pwsh -NoProfile -File scripts/backup.ps1 -Reason "<motivo>"`.
+3. **Backup automatico prima di ogni modifica (fuori Git)**: prima di qualsiasi modifica ai file di progetto, esegui `python scripts/backup.py --reason "<motivo>"`.
 4. **Mai scripting inline — Script ingegnerizzati in `tmp/`**: crea sempre script temporanei in `tmp/` (parametrici, riutilizzabili, con `--help`/`Get-Help`) e promuovi quelli utili in `scripts/` a fine sessione.
 5. **Consultare `docs/` prima di operare**: leggere la documentazione di progetto pertinente prima di modificare codice o configurazioni.
 6. **Aggiornare `docs/` dopo scoperte**: mantenere allineata la documentazione di progetto seguendo i template strutturati.
