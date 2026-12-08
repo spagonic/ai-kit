@@ -11,6 +11,7 @@ Istruzioni condivise per qualsiasi AI coding agent/harness (Antigravity, Claude 
 5. **Consultare `docs/` prima di operare**: leggere la documentazione di progetto pertinente prima di modificare codice o configurazioni.
 6. **Aggiornare `docs/` dopo scoperte**: mantenere allineata la documentazione di progetto seguendo i template strutturati.
 7. **Mai inferire**: solo fatti verificati, dichiarare ipotesi come tali.
+8. **Release bump obbligatorio**: ad ogni modifica a file distribuiti (`ai-kit/`, `caveman/`, `team-memory-mcp/`, `README.md`, `INSTALL.md`), incrementa `AI_KIT_VERSION` in `ai-kit/scripts/ai_kit_setup.py`, esegui `python scripts/build_dist.py --sync-global` e `python scripts/verify_ai_kit.py` prima di committare/pushare.
 
 ## Memoria LTM & Documentazione Team (Driver obbligatorio)
 
