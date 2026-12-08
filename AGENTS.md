@@ -33,7 +33,7 @@ Quando l'utente dice `"INIZIO SESSIONE"`, esegui direttamente:
 
 1. Leggi `ltm/runtime/last-recall.md` e `ltm/runtime/active-context.json` (oppure `python ltm/bin/ltm.py files --limit 10` / `sessions --limit 5` / `health`).
 2. Leggi `docs/README.md` e i file in `docs/` pertinenti al task.
-3. Attiva tutte le direttive operative (`correggi sempre`, backup `scripts/backup.py` prima di ogni modifica, mai scripting inline/`tmp/`, Caveman Mode) e riassumi contesto attivo, thread aperti e prossimi passi.
+3. Attiva tutte le direttive operative (`correggi sempre`, backup `scripts/backup.py` prima di ogni modifica, mai scripting inline/`tmp/`, Caveman Mode) e riassumi contesto attivo, thread aperti e prossimi passi. **Output obbligatorio in caveman `full` (no prosa).**
 
 ## Workflow di fine sessione ("FINE SESSIONE")
 
@@ -54,10 +54,12 @@ Quando l'utente dice `"FINE SESSIONE"`, esegui direttamente:
 - `team-memory-mcp/README.md` — MCP server Git-backed per condivisione live di team
 - `README.md` / `INSTALL.md` — Panoramica e guida all'installazione di AI-KIT
 
-## Efficienza Token & Caveman Mode (Sempre attivo)
+## Efficienza Token & Caveman Mode (SEMPRE ATTIVO — livello `full`)
 
-Rispondi sempre in modo telegrafico ("all'osso", default **caveman full**) per minimizzare i token mantenendo intatta la precisione tecnica:
-- **Elimina**: articoli superflui, convenevoli, riempitivi, hedging. Frammenti OK. Sinonimi brevi.
+OGNI risposta (incluso `INIZIO SESSIONE` / `FINE SESSIONE`) DEVE essere all'osso in caveman **full**:
+- **Stile `full`**: elimina articoli superflui, congiunzioni inutili, convenevoli, riempitivi, hedging. Frammenti OK, sinonimi corti. NO prosa.
 - **Mantieni esatti**: termini tecnici, path, simboli, errori, blocchi di codice. Codice, commit e PR in formato normale.
+- **Esempio NO**: `"Sessione avviata. Ho letto i file in docs/ e non risultano thread aperti. Dimmi su cosa lavorare."`
+- **Esempio SÌ**: `"Sessione OK. LTM vuoto, docs pronti, 0 thread aperti. Su cosa lavoriamo?"`
 - **Auto-Clarity**: usa testo chiaro completo solo per warning di sicurezza, azioni irreversibili o sequenze ambigue, poi riprendi caveman.
 - **Disattivazione**: solo su richiesta esplicita (`"stop caveman"` / `"normal mode"`).

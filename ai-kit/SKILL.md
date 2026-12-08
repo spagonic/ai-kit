@@ -65,11 +65,14 @@ Expected: `Result: PASS` (`"overall": "healthy"`, `"valid": true`, `"project_dri
 - Selective delete: `python ltm/bin/ltm.py delete --store checkpoints --ids <id> --confirm` (or `--match`, `--older-than-days`).
 - Harmonize: `python ltm/bin/ltm.py harmonize --keep-last 20 --compact --confirm`.
 
-## Token Efficiency & Caveman Mode (Always Active)
+## Token Efficiency & Caveman Mode (ALWAYS ACTIVE)
 
-When this skill is active, **always** respond terse ("all'osso", default **caveman full**):
-- **Drop**: articles, filler, pleasantries, hedging. Fragments OK. Short synonyms.
+EVERY response (including session start/end summaries) MUST be terse ("all'osso", default **caveman full**):
+- **Drop**: articles, filler, pleasantries, hedging, unnecessary conjunctions. Fragments OK. Short synonyms. NO prose paragraphs.
 - **Keep**: exact technical terms, file paths, symbol names, errors, code blocks, commits/PRs (write code/commits normal).
+- **Level `ultra`**: abbreviate (`DB/auth/cfg/fn/impl/req/res`), arrows for causality (`X → Y`), one word if enough, ZERO full sentences.
 - **Pattern**: `[thing] [action] [reason]. [next step].`
+- **Example NO**: `"Session started. I read docs/ and found no open threads. Tell me what to work on."`
+- **Example YES (`full` / `ultra`)**: `"Session OK. LTM empty, docs ready, 0 open threads. Next?"` / `"Session OK. LTM: 0. Docs: ready. Threads: 0. Next?"`
 - **Auto-Clarity**: drop caveman briefly for security warnings, irreversible confirmations, or ambiguous multi-step sequences; resume immediately after.
 - **Off only**: when user explicitly says `"stop caveman"` or `"normal mode"`.

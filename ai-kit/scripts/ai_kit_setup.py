@@ -25,7 +25,7 @@ from typing import Any
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 RESOURCES = SKILL_ROOT / "resources"
-AI_KIT_VERSION = "1.1.0"
+AI_KIT_VERSION = "1.1.1"
 AI_KIT_CONFIG_FILE = ".ai-kit.json"
 AI_KIT_START = "<!-- AI-KIT:START -->"
 AI_KIT_END = "<!-- AI-KIT:END -->"
@@ -533,7 +533,14 @@ def render_ai_kit_block(cfg: dict[str, Any]) -> str:
         if cfg.get("enable_team_mcp", False):
             parts.append(f"{init_idx}. Chiama `team_recall` su `team-memory-mcp` per leggere decisioni, lezioni e handoff live del team.")
             init_idx += 1
-        parts.append(f"{init_idx}. Attiva direttive operative (`correggi sempre`, backup `scripts/backup.ps1`, mai scripting inline/`tmp/`, Caveman Mode) e riassumi contesto, thread aperti e prossimi passi.")
+        caveman_note = (
+            f" **Output obbligatorio in caveman `{cfg.get('caveman_level', 'full')}` (no prosa).**"
+            if cfg.get("enable_caveman", True)
+            else ""
+        )
+        parts.append(
+            f"{init_idx}. Attiva direttive operative (`correggi sempre`, backup `scripts/backup.py`, mai scripting inline/`tmp/`, Caveman Mode) e riassumi contesto, thread aperti e prossimi passi.{caveman_note}"
+        )
         parts.append("")
         parts.append("### Workflow di fine sessione (\"FINE SESSIONE\")")
         parts.append("Quando l'utente dice `\"FINE SESSIONE\"`, esegui direttamente:")
@@ -552,12 +559,23 @@ def render_ai_kit_block(cfg: dict[str, Any]) -> str:
 
     if cfg.get("enable_caveman", True):
         level = cfg.get("caveman_level", "full")
+        level_rules = {
+            "lite": "Niente riempitivi/hedging. Mantieni articoli + frasi brevi e asciutte.",
+            "full": "Elimina articoli, congiunzioni superflue, convenevoli, hedging. Frammenti OK, sinonimi corti. NO prosa.",
+            "ultra": "MASSIMA COMPRESSIONE: abbreviazioni (`DB/auth/cfg/fn/impl/req/res`), zero congiunzioni, frecce causalità (`X → Y`), 1 parola se basta. VIETATE frasi complete.",
+        }
+        level_rule = level_rules.get(level, level_rules["full"])
         parts.append("")
-        parts.append(f"## Efficienza Token & Caveman Mode (Sempre attivo — livello `{level}`)")
+        parts.append(f"## Efficienza Token & Caveman Mode (SEMPRE ATTIVO — livello `{level}`)")
         parts.append("")
-        parts.append(f"Rispondi sempre in modo telegrafico (\"all'osso\", caveman **{level}**) per minimizzare i token mantenendo intatta la precisione tecnica:")
-        parts.append("- **Elimina**: articoli superflui, convenevoli, riempitivi, hedging. Frammenti OK. Sinonimi brevi.")
-        parts.append("- **Mantieni esatti**: termini tecnici, path, simboli, errori, blocchi di codice. Codice, commit e PR in formato normale.")
+        parts.append(f"OGNI risposta (incluso `INIZIO SESSIONE` / `FINE SESSIONE`) DEVE essere all'osso in caveman **{level}**:")
+        parts.append(f"- **Stile `{level}`**: {level_rule}")
+        parts.append("- **Mantieni esatti**: termini tecnici, path, simboli, errori, blocchi di codice. Codice/commit/PR in formato normale.")
+        parts.append("- **Esempio NO**: `\"Sessione avviata. Ho letto i file in docs/ e non risultano thread aperti. Dimmi su cosa lavorare.\"`")
+        if level == "ultra":
+            parts.append("- **Esempio SÌ (`ultra`)**: `\"Sessione OK. LTM: 0. Docs: template. Thread: 0. Next?\"`")
+        else:
+            parts.append("- **Esempio SÌ**: `\"Sessione OK. LTM vuoto, docs pronti, 0 thread aperti. Su cosa lavoriamo?\"`")
         parts.append("- **Auto-Clarity**: testo chiaro completo solo per warning di sicurezza, azioni irreversibili o sequenze ambigue, poi riprendi caveman.")
         parts.append("- **Disattivazione**: solo su richiesta esplicita (`\"stop caveman\"` / `\"normal mode\"`).")
 
