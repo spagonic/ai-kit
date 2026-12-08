@@ -32,7 +32,7 @@ def build_zip() -> Path:
 
 def sync_global() -> list[Path]:
     synced: list[Path] = []
-    for src in (SKILL_DIR, CAVEMAN_DIR):
+    for src in (SKILL_DIR, CAVEMAN_DIR, MCP_DIR):
         if not src.exists():
             continue
         dest = GLOBAL_SKILLS_ROOT / src.name
