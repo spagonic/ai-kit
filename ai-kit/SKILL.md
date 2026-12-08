@@ -52,11 +52,10 @@ python "C:\Users\carlo\.agents\skills\ai-kit\scripts\ai_kit_setup.py" "<PROJECT_
 Inside `<PROJECT_PATH>`:
 
 ```bash
-python ltm/bin/ltm.py health
-python ltm/bin/ltm.py validate
+python "C:\Users\carlo\.agents\skills\ai-kit\scripts\check_install.py" --project "<PROJECT_PATH>"
 ```
 
-Expected: `"hook_status": "agent-managed"`, `"overall": "healthy"`, `"valid": true`.
+Expected: `Result: PASS` (`"overall": "healthy"`, `"valid": true`).
 
 ## Token Efficiency & Caveman Mode (Always Active)
 

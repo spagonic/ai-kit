@@ -1,17 +1,37 @@
-# Guida all'Installazione — AI-KIT
+# Guida all'Installazione — AI-KIT (Passo-Passo)
 
-Questa guida spiega come installare **AI-KIT** (`ai-kit` + `team-memory-mcp`) su una nuova macchina o in un nuovo progetto, partendo dallo ZIP `dist/ai-kit.zip` o da questo repository.
-
-## Prerequisiti
-
-- **Python 3.10+** nel `PATH` (nessuna dipendenza esterna richiesta: `ltm.py`, `ai_kit_setup.py` e `team-memory-mcp/server.py` usano solo la libreria standard Python).
-- **Git** nel `PATH` (richiesto per `team-memory-mcp` e consigliato per LTM).
+Guida operativa per installare **AI-KIT** (`ai-kit` + `caveman` + `team-memory-mcp`) partendo dal pacchetto distribuito `dist/ai-kit.zip` o da questo repository Git.
 
 ---
 
-## Opzione A — Installazione globale della skill (consigliata)
+## Fase 1 — Verifica i prerequisiti
 
-Estrai o clona **AI-KIT** e copia la cartella `ai-kit/` nella directory globale delle skill dell'utente:
+- **Python 3.10+** nel `PATH` (nessuna dipendenza esterna: tutto usa la stdlib Python).
+- **Git** nel `PATH` (richiesto per `team-memory-mcp` e consigliato per LTM).
+- **PowerShell** (`pwsh` o `powershell.exe` su Windows) per `scripts/backup.ps1`.
+
+---
+
+## Fase 2 — Estrai il pacchetto `ai-kit.zip`
+
+Estrai `ai-kit.zip` in una cartella locale (es. `C:\temp\ai-kit-dist` su Windows o `~/ai-kit-dist` su Linux/macOS):
+
+- **Windows (PowerShell)**:
+  ```powershell
+  Expand-Archive -Path ".\ai-kit.zip" -DestinationPath "C:\temp\ai-kit-dist" -Force
+  cd C:\temp\ai-kit-dist
+  ```
+- **Linux / macOS**:
+  ```bash
+  unzip -q ai-kit.zip -d ~/ai-kit-dist
+  cd ~/ai-kit-dist
+  ```
+
+---
+
+## Fase 3 — Installa le skill globali (`ai-kit` + `caveman`)
+
+### Opzione A — Installazione globale (consigliata, valida per tutti i progetti)
 
 - **Windows (PowerShell)**:
   ```powershell
@@ -26,63 +46,85 @@ Estrai o clona **AI-KIT** e copia la cartella `ai-kit/` nella directory globale 
   cp -r ./caveman ~/.agents/skills/caveman
   ```
 
----
-
-## Opzione B — Installazione locale a un singolo progetto
+### Opzione B — Installazione locale a un singolo progetto
 
 ```powershell
 New-Item -ItemType Directory -Force "<PROGETTO>\.agents\skills" | Out-Null
 Copy-Item -Recurse -Force ".\ai-kit" "<PROGETTO>\.agents\skills\ai-kit"
+Copy-Item -Recurse -Force ".\caveman" "<PROGETTO>\.agents\skills\caveman"
 ```
 
 ---
 
-## Applicare AI-KIT a un progetto nuovo o esistente
+## Fase 4 — Verifica l'installazione globale (`check_install.py`)
 
-Esegui il wizard interattivo (salva le scelte in `.ai-kit.json` e può essere rilanciato più volte per aggiornare o completare i parametri; usa `--yes` per modalità non-interattiva):
+Esegui lo script di verifica incluso nel pacchetto (aggiungi `--with-mcp` per testare anche `team-memory-mcp`):
+
+- **Windows (PowerShell)**:
+  ```powershell
+  python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\check_install.py" --with-mcp
+  ```
+- **Linux / macOS**:
+  ```bash
+  python "$HOME/.agents/skills/ai-kit/scripts/check_install.py" --with-mcp
+  ```
+
+Risultato atteso: `Result: PASS`.
+
+---
+
+## Fase 5 — Applica AI-KIT a un progetto nuovo o esistente
+
+Esegui il wizard interattivo (salva le scelte in `.ai-kit.json`, supporta `--yes` per modalità non-interattiva e `--dry-run` per anteprima):
+
+- **Windows (PowerShell)**:
+  ```powershell
+  python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit_setup.py" "<PERCORSO_PROGETTO>"
+  ```
+- **Linux / macOS**:
+  ```bash
+  python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PERCORSO_PROGETTO>"
+  ```
+
+### Cosa configura lo script nel progetto
+- **Backup pre-migrazione**: in `.ai-kit-backup/<YYYYMMDD-HHMMSS>/` (ignorato da Git).
+- **Migrazione legacy/Kiro**: `.kiro/` → `docs/` e `docs/specs/`, `.cursorrules`/`.windsurfrules`/`GEMINI.md` → `docs/migrated/`.
+- **Memoria LTM**: inizializza `ltm/` in modalità `agent-managed` (preservando eventuali `ltm/store/*.jsonl`).
+- **Documentazione enterprise**: crea i template mancanti in `docs/` (`README.md`, `architecture.md`, `decisions.md`, `lessons.md`, `runbook.md`, `glossary.md`, `security.md`, `handoffs/README.md`, `ltm-operations.md`).
+- **Script backup esterno**: installa `scripts/backup.ps1` (salva backup **fuori Git** in `~/.ai-kit-backups/<progetto>/`).
+- **Regole cross-harness**: crea/aggiorna `AGENTS.md` (con `"INIZIO SESSIONE"`, `"FINE SESSIONE"`, `"correggi sempre"`, backup obbligatorio, mai scripting inline/`tmp/`, Caveman Mode), `CLAUDE.md`, `.github/copilot-instructions.md` e `.gitignore`.
+
+---
+
+## Fase 6 — Verifica il progetto configurato
 
 ```bash
-python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PERCORSO_PROGETTO>"
+python "$HOME/.agents/skills/ai-kit/scripts/check_install.py" --project "<PERCORSO_PROGETTO>"
 ```
 
-*(Su Windows PowerShell usa `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit_setup.py`.)*
+*(Su Windows PowerShell usa `$env:USERPROFILE\.agents\skills\ai-kit\scripts\check_install.py`.)*
 
-### Cosa fa lo script
-- Esegue prima un **backup automatico** in `.ai-kit-backup/<YYYYMMDD-HHMMSS>/` (ignorato da Git) di tutti i file esistenti (`.kiro/`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `docs/`, `ltm/store/`, ecc.). Supporta `--dry-run` per anteprima.
-- Se trova `.kiro/`, migra `steering/*.md` in `docs/`, `specs/` in `docs/specs/` e altri file custom in `docs/migrated/kiro/`, poi rimuove `.kiro/`.
-- Migra regole ibride/legacy (`.cursorrules`, `.cursor/rules/`, `.windsurfrules`, `GEMINI.md`) in `docs/migrated/` senza perdere nulla (con `--cleanup-legacy` rimuove gli originali dopo la migrazione).
-- Crea o aggiorna `ltm/` in modalità `agent-managed` (preservando eventuali ledger `ltm/store/*.jsonl` già esistenti).
-- Crea i template enterprise mancanti in `docs/` (`README.md`, `architecture.md`, `decisions.md`, `lessons.md`, `runbook.md`, `glossary.md`, `security.md`, `handoffs/README.md`) senza sovrascrivere file già presenti.
-- Crea o aggiorna `AGENTS.md` (con direttiva "correggi sempre", backup obbligatorio fuori Git, driver LTM e Caveman Mode), `CLAUDE.md`, `.github/copilot-instructions.md`, `scripts/backup.ps1` e `docs/ltm-operations.md`.
-- Aggiunge a `.gitignore` le regole per `ltm/` e `.ai-kit-backup/`.
-- Esegue `regenerate` e `validate`.
+Controlla automaticamente `AGENTS.md`, `scripts/backup.ps1` (`-CheckOld`), `.gitignore`, `docs/`, `ltm.py health`, `ltm.py validate` e `ltm.py selftest`.
 
 ---
 
-## Configurare `team-memory-mcp` (condivisione live su Git)
+## Fase 7 — *(Opzionale)* Configura `team-memory-mcp` (condivisione live su Git)
 
 Vedi le istruzioni complete in [team-memory-mcp/README.md](team-memory-mcp/README.md).
-In sintesi, aggiungi il server al tuo client MCP impostando `TEAM_MEMORY_GIT_URL` verso un repository Git separato (o verso lo stesso repo con `TEAM_MEMORY_BRANCH=team-memory`).
+Imposta `TEAM_MEMORY_GIT_URL` nel tuo client MCP verso il repository Git condiviso del team (o usa il wizard in Fase 5 per generare `.mcp.json`).
 
 ---
 
-## Verifica post-installazione
+## Uso quotidiano in sessione
 
-```bash
-# Nel progetto target:
-python ltm/bin/ltm.py health
-python ltm/bin/ltm.py validate
-
-# Nella cartella AI-KIT (verifica MCP server):
-python team-memory-mcp/server.py --selftest
-```
+- **Avvio**: scrivi `"INIZIO SESSIONE"` per caricare `ltm/runtime/`, `docs/` e attivare tutte le direttive.
+- **Chiusura**: scrivi `"FINE SESSIONE"` per aggiornare `docs/`, salvare checkpoint LTM, valutare/promuovere `tmp/` e verificare se svecchiare backup > 7 giorni.
 
 ---
 
-## Evoluzione e rebuild del pacchetto ZIP
-
-Dopo eventuali modifiche dentro questo repository, rigenera `dist/ai-kit.zip` e aggiorna la copia globale in `~/.agents/skills/`:
+## Rebuild pacchetto (solo per chi mantiene il repo `AI-KIT`)
 
 ```bash
 python scripts/build_dist.py --sync-global
+python scripts/verify_ai_kit.py
 ```

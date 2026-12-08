@@ -19,6 +19,7 @@ from pathlib import Path
 def check_syntax(root: Path) -> None:
     targets = [
         root / "ai-kit" / "scripts" / "ai_kit_setup.py",
+        root / "ai-kit" / "scripts" / "check_install.py",
         root / "ai-kit" / "resources" / "ltm.py",
         root / "ltm" / "bin" / "ltm.py",
         root / "team-memory-mcp" / "server.py",
@@ -70,6 +71,13 @@ def check_setup_e2e(root: Path) -> None:
         for ok, msg in required_checks:
             if not ok:
                 raise AssertionError(msg)
+        check_script = root / "ai-kit" / "scripts" / "check_install.py"
+        subprocess.run(
+            [sys.executable, str(check_script), "--skills-root", str(root), "--project", str(proj)],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
 
 
 def main() -> int:

@@ -12,7 +12,8 @@ AI-KIT/
 ├── ai-kit/
 │   ├── SKILL.md                              # Definizione della skill (standard SKILL.md)
 │   ├── scripts/
-│   │   └── ai_kit_setup.py                   # Script idempotente (backup, migrazione ibrida, docs enterprise, LTM)
+│   │   ├── ai_kit_setup.py                   # Script idempotente (backup, migrazione ibrida, docs enterprise, LTM)
+│   │   └── check_install.py                  # Verifica prerequisiti, skill installate, MCP e progetto target
 │   └── resources/
 │       ├── backup.ps1                        # Script backup esterno (fuori Git) + check retention 7 giorni
 │       ├── ltm.py                            # CLI Python stdlib-only per la memoria LTM
