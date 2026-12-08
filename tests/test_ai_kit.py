@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -51,7 +52,9 @@ class AIKitEnterpriseTests(unittest.TestCase):
             self.assertIn("FINE SESSIONE", agents)
 
             cfg = json.loads((proj / ".ai-kit.json").read_text(encoding="utf-8"))
-            self.assertEqual(cfg.get("ai_kit_version"), "1.1.0")
+            m = re.search(r'^AI_KIT_VERSION\s*=\s*"([^"]+)"', setup_py.read_text(encoding="utf-8"), re.MULTILINE)
+            self.assertIsNotNone(m)
+            self.assertEqual(cfg.get("ai_kit_version"), m.group(1))
             self.assertIn("ltm/bin/ltm.py", cfg.get("resource_hashes", {}))
             self.assertTrue((proj / ".mcp.json").is_file())
 
