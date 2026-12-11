@@ -78,6 +78,41 @@ class AIKitEnterpriseTests(unittest.TestCase):
             self.assertNotEqual(chk_drift.returncode, 0)
             self.assertIn("project_drift", chk_drift.stdout)
 
+    def test_01b_team_mcp_gh_user_vscode_and_env_merge(self) -> None:
+        setup_py = ROOT / "ai-kit" / "scripts" / "ai_kit_setup.py"
+        check_py = ROOT / "ai-kit" / "scripts" / "check_install.py"
+        with tempfile.TemporaryDirectory(prefix="aikit-mcp-") as tmp:
+            proj = Path(tmp) / "repo"
+            proj.mkdir()
+            base = [sys.executable, str(setup_py), str(proj), "--yes", "--team-git-url", "https://example.com/m.git",
+                    "--team-branch", "team-memory", "--team-subdir", "docs", "--author", "alice"]
+            subprocess.run(base + ["--team-gh-user", "alice-gh", "--team-git-email", "alice@users.noreply.github.com"],
+                           capture_output=True, text=True, check=True)
+
+            for path, key in ((proj / ".mcp.json", "mcpServers"), (proj / ".vscode" / "mcp.json", "servers")):
+                env = json.loads(path.read_text(encoding="utf-8"))[key]["team-memory"]["env"]
+                self.assertEqual(env["TEAM_MEMORY_SUBDIR"], "docs")
+                self.assertEqual(env["TEAM_MEMORY_AUTHOR"], "alice")
+                pairs = {env[f"GIT_CONFIG_KEY_{i}"]: env[f"GIT_CONFIG_VALUE_{i}"] for i in range(int(env["GIT_CONFIG_COUNT"]))}
+                self.assertIn("--user alice-gh", pairs["credential.https://github.com.helper"])
+                self.assertEqual(pairs["user.email"], "alice@users.noreply.github.com")
+            self.assertTrue((proj / "scripts" / "git_credential_gh_user.py").is_file())
+            self.assertTrue((proj / "scripts" / "mcp_probe.py").is_file())
+
+            # User-added env keys must survive a re-run (config comes from .ai-kit.json)
+            mcp = json.loads((proj / ".mcp.json").read_text(encoding="utf-8"))
+            mcp["mcpServers"]["team-memory"]["env"]["CUSTOM_VAR"] = "keep"
+            (proj / ".mcp.json").write_text(json.dumps(mcp), encoding="utf-8")
+            subprocess.run([sys.executable, str(setup_py), str(proj), "--yes"], capture_output=True, text=True, check=True)
+            env2 = json.loads((proj / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]["team-memory"]["env"]
+            self.assertEqual(env2["CUSTOM_VAR"], "keep")
+            self.assertIn("GIT_CONFIG_COUNT", env2)
+
+            chk = subprocess.run([sys.executable, str(check_py), "--skills-root", str(ROOT), "--project", str(proj), "--strict"],
+                                 capture_output=True, text=True, check=False)
+            self.assertEqual(chk.returncode, 0, chk.stdout + chk.stderr)
+            self.assertIn("project_vscode_mcp_json", chk.stdout)
+
     def test_02_backup_create_list_check_old_and_prune(self) -> None:
         backup_py = ROOT / "scripts" / "backup.py"
         with tempfile.TemporaryDirectory(prefix="aikit-bk-") as tmp:

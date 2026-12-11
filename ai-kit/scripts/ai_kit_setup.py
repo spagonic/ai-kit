@@ -3,7 +3,8 @@
 
 Configures harness-independent workspace rules (AGENTS.md, CLAUDE.md, Copilot),
 enterprise docs/, local LTM, Caveman Mode, hybrid migration with backups,
-and optional Git-backed team-memory-mcp (.mcp.json).
+and optional Git-backed team-memory-mcp (.mcp.json + .vscode/mcp.json for Copilot,
+with optional per-account GitHub auth via team_memory_gh_user).
 
 Persists choices in .ai-kit.json so it can be re-run any time to adjust or
 complete parameters without duplicating sections or losing data.
@@ -25,7 +26,7 @@ from typing import Any
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 RESOURCES = SKILL_ROOT / "resources"
-AI_KIT_VERSION = "1.1.5"
+AI_KIT_VERSION = "1.1.6"
 AI_KIT_CONFIG_FILE = ".ai-kit.json"
 AI_KIT_START = "<!-- AI-KIT:START -->"
 AI_KIT_END = "<!-- AI-KIT:END -->"
@@ -54,6 +55,7 @@ BACKUP_TARGETS = [
     ".github/copilot-instructions.md",
     ".gitignore",
     ".mcp.json",
+    ".vscode/mcp.json",
     AI_KIT_CONFIG_FILE,
     "docs",
     "ltm/config.json",
@@ -105,6 +107,8 @@ def load_config(project: Path) -> dict[str, Any]:
         "team_memory_git_url": "",
         "team_memory_branch": "main",
         "team_memory_subdir": "",
+        "team_memory_gh_user": "",
+        "team_memory_git_email": "",
         "write_mcp_json": True,
         "mcp_server_path": default_mcp_server_path(),
         "create_backup": True,
@@ -202,8 +206,10 @@ def run_interactive_wizard(project: Path, cfg: dict[str, Any], hybrid_detected: 
         cfg["team_memory_git_url"] = prompt_str("   URL o path repository Git di memoria", str(cfg.get("team_memory_git_url", "")))
         cfg["team_memory_branch"] = prompt_str("   Branch Git di memoria", str(cfg.get("team_memory_branch", "main")))
         cfg["team_memory_subdir"] = prompt_str("   Sottocartella nel repo memoria (vuoto = root)", str(cfg.get("team_memory_subdir", "")))
+        cfg["team_memory_gh_user"] = prompt_str("   Account GitHub (gh) per push memoria, se diverso dall'attivo (vuoto = default git)", str(cfg.get("team_memory_gh_user", "")))
+        cfg["team_memory_git_email"] = prompt_str("   Email commit memoria (vuoto = git config)", str(cfg.get("team_memory_git_email", "")))
         cfg["mcp_server_path"] = prompt_str("   Path a team-memory-mcp/server.py", str(cfg.get("mcp_server_path", default_mcp_server_path())))
-        cfg["write_mcp_json"] = prompt_bool("   Scrivere/aggiornare .mcp.json nel progetto?", bool(cfg.get("write_mcp_json", True)))
+        cfg["write_mcp_json"] = prompt_bool("   Scrivere/aggiornare .mcp.json (e .vscode/mcp.json se copilot) nel progetto?", bool(cfg.get("write_mcp_json", True)))
 
     if hybrid_detected:
         print(f"\nRilevati file ibridi/legacy: {', '.join(hybrid_detected)}")
@@ -483,6 +489,25 @@ def install_backup_script(project: Path, dry_run: bool = False) -> str | None:
     return str(dest.relative_to(project)).replace("\\", "/")
 
 
+def install_team_mcp_tools(project: Path, cfg: dict[str, Any], dry_run: bool = False) -> list[str]:
+    """Install MCP probe and (if a gh account is configured) the per-account git credential helper."""
+    if not cfg.get("enable_team_mcp"):
+        return []
+    names = ["mcp_probe.py"]
+    if cfg.get("team_memory_gh_user"):
+        names.append("git_credential_gh_user.py")
+    installed = []
+    for name in names:
+        src = RESOURCES / name
+        if not src.exists():
+            continue
+        if not dry_run:
+            (project / "scripts").mkdir(exist_ok=True)
+            shutil.copy2(src, project / "scripts" / name)
+        installed.append(f"scripts/{name}")
+    return installed
+
+
 def patch_gitignore(project: Path, dry_run: bool = False) -> None:
     if dry_run:
         return
@@ -648,35 +673,88 @@ Istruzioni condivise per qualsiasi AI coding agent/harness ({', '.join(cfg.get('
             )
 
 
+MANAGED_MCP_ENV_KEYS = ("TEAM_MEMORY_GIT_URL", "TEAM_MEMORY_BRANCH", "TEAM_MEMORY_AUTHOR", "TEAM_MEMORY_SUBDIR")
+
+
+def _load_json_dict(path: Path) -> dict[str, Any]:
+    if path.exists():
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                return loaded
+        except json.JSONDecodeError:
+            pass
+    return {}
+
+
+def build_team_mcp_env(project: Path, cfg: dict[str, Any], existing: dict[str, Any] | None = None) -> dict[str, str]:
+    """Merge managed team-memory env into existing env, preserving user-added keys.
+
+    If team_memory_gh_user / team_memory_git_email are set, git identity and a per-account
+    credential helper are injected via GIT_CONFIG_COUNT/KEY_n/VALUE_n (no token on disk,
+    no `gh auth switch`). Otherwise any existing GIT_CONFIG_* keys are kept untouched.
+    """
+    env = {k: v for k, v in (existing or {}).items() if k not in MANAGED_MCP_ENV_KEYS}
+    env["TEAM_MEMORY_GIT_URL"] = cfg.get("team_memory_git_url", "")
+    env["TEAM_MEMORY_BRANCH"] = cfg.get("team_memory_branch", "main")
+    env["TEAM_MEMORY_AUTHOR"] = cfg.get("author", "")
+    if cfg.get("team_memory_subdir"):
+        env["TEAM_MEMORY_SUBDIR"] = cfg["team_memory_subdir"]
+
+    gh_user = str(cfg.get("team_memory_gh_user", "") or "").strip()
+    email = str(cfg.get("team_memory_git_email", "") or "").strip()
+    if gh_user or email:
+        env = {k: v for k, v in env.items() if not k.startswith("GIT_CONFIG_")}
+        pairs: list[tuple[str, str]] = []
+        if gh_user:
+            helper = (project / "scripts" / "git_credential_gh_user.py").resolve().as_posix()
+            # Empty value resets inherited helpers (GCM / gh active account) before ours.
+            pairs.append(("credential.https://github.com.helper", ""))
+            pairs.append(("credential.https://github.com.helper", f"!python '{helper}' --user {gh_user}"))
+        pairs.append(("user.name", str(cfg.get("author", "") or gh_user)))
+        if email:
+            pairs.append(("user.email", email))
+        env["GIT_CONFIG_COUNT"] = str(len(pairs))
+        for i, (k, v) in enumerate(pairs):
+            env[f"GIT_CONFIG_KEY_{i}"] = k
+            env[f"GIT_CONFIG_VALUE_{i}"] = v
+    return env
+
+
 def write_mcp_config(project: Path, cfg: dict[str, Any], dry_run: bool = False) -> bool:
+    """Write team-memory server to .mcp.json (Claude/Cursor) and .vscode/mcp.json (Copilot)."""
     if not cfg.get("enable_team_mcp") or not cfg.get("write_mcp_json", True):
         return False
     if dry_run:
         return True
-    mcp_path = project / ".mcp.json"
-    data: dict[str, Any] = {}
-    if mcp_path.exists():
-        try:
-            loaded = json.loads(mcp_path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
-                data = loaded
-        except json.JSONDecodeError:
-            data = {}
-    servers = data.setdefault("mcpServers", {})
-    env = {
-        "TEAM_MEMORY_GIT_URL": cfg.get("team_memory_git_url", ""),
-        "TEAM_MEMORY_BRANCH": cfg.get("team_memory_branch", "main"),
-        "TEAM_MEMORY_AUTHOR": cfg.get("author", ""),
-    }
-    if cfg.get("team_memory_subdir"):
-        env["TEAM_MEMORY_SUBDIR"] = cfg["team_memory_subdir"]
+    server_path = cfg.get("mcp_server_path", default_mcp_server_path())
 
+    mcp_path = project / ".mcp.json"
+    data = _load_json_dict(mcp_path)
+    servers = data.setdefault("mcpServers", {})
+    prev = servers.get("team-memory") or {}
     servers["team-memory"] = {
+        **prev,
         "command": "python",
-        "args": [cfg.get("mcp_server_path", default_mcp_server_path())],
-        "env": env,
+        "args": [server_path],
+        "env": build_team_mcp_env(project, cfg, prev.get("env")),
     }
     mcp_path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    if "copilot" in [h.lower() for h in cfg.get("harnesses", [])]:
+        vs_path = project / ".vscode" / "mcp.json"
+        vs_data = _load_json_dict(vs_path)
+        vs_servers = vs_data.setdefault("servers", {})
+        vs_prev = vs_servers.get("team-memory") or {}
+        vs_servers["team-memory"] = {
+            **vs_prev,
+            "type": "stdio",
+            "command": "python",
+            "args": [server_path],
+            "env": build_team_mcp_env(project, cfg, vs_prev.get("env")),
+        }
+        vs_path.parent.mkdir(exist_ok=True)
+        vs_path.write_text(json.dumps(vs_data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return True
 
 
@@ -715,6 +793,7 @@ def apply_to_project(project: Path, cfg: dict[str, Any], dry_run: bool = False) 
     patch_gitignore(project, dry_run=dry_run)
     write_cross_harness_instructions(project, cfg, dry_run=dry_run)
     mcp_updated = write_mcp_config(project, cfg, dry_run=dry_run)
+    team_tools = install_team_mcp_tools(project, cfg, dry_run=dry_run)
 
     if not dry_run:
         save_config(project, cfg)
@@ -730,6 +809,7 @@ def apply_to_project(project: Path, cfg: dict[str, Any], dry_run: bool = False) 
         "scaffolded_docs": scaffolded_docs,
         "backup_script": backup_script,
         "mcp_json_updated": mcp_updated,
+        "team_mcp_tools": team_tools,
     }
     if not dry_run and cfg.get("enable_ltm", True):
         regen = run_ltm(project, "regenerate")
@@ -755,6 +835,10 @@ def main() -> int:
     parser.add_argument("--no-backup", action="store_true", help="Skip pre-migration backup in .ai-kit-backup/")
     parser.add_argument("--team-git-url", default="", help="Enable team-memory-mcp with shared Git URL (or set AI_KIT_TEAM_GIT_URL)")
     parser.add_argument("--team-branch", default="", help="Team memory Git branch (default: main or AI_KIT_TEAM_BRANCH)")
+    parser.add_argument("--team-subdir", default=None, help="Subfolder inside team memory repo (e.g. docs)")
+    parser.add_argument("--team-gh-user", default=None, help="GitHub account (logged in gh) used to push team memory, without gh auth switch")
+    parser.add_argument("--team-git-email", default=None, help="Commit email for team memory (e.g. <id>+<user>@users.noreply.github.com)")
+    parser.add_argument("--author", default=None, help="Author name for AGENTS/team records (overrides .ai-kit.json)")
     args = parser.parse_args()
 
     use_interactive = args.interactive or (not args.non_interactive and sys.stdin.isatty())
@@ -781,6 +865,14 @@ def main() -> int:
             cfg["team_memory_git_url"] = team_url
         if team_branch:
             cfg["team_memory_branch"] = team_branch
+        for arg_val, key in (
+            (args.team_subdir, "team_memory_subdir"),
+            (args.team_gh_user, "team_memory_gh_user"),
+            (args.team_git_email, "team_memory_git_email"),
+            (args.author, "author"),
+        ):
+            if arg_val is not None:
+                cfg[key] = arg_val.strip()
 
         dry_run = args.dry_run
         if use_interactive:
