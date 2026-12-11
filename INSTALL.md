@@ -135,14 +135,16 @@ python "$HOME/.agents/skills/ai-kit/scripts/check_install.py" --project "<PERCOR
 
 *(Su Windows PowerShell usa `$env:USERPROFILE\.agents\skills\ai-kit\scripts\check_install.py`.)*
 
-Controlla automaticamente `AGENTS.md`, `scripts/backup.py` (`--check-old`), `.gitignore`, `docs/`, `ltm.py health`/`validate`/`selftest`, `.mcp.json` e l'allineamento SHA-256 (`project_drift`).
+Controlla automaticamente `AGENTS.md`, `scripts/backup.py` (`--check-old`), `.gitignore`, `docs/`, `ltm.py health`/`validate`/`selftest`, `.mcp.json`, `.vscode/mcp.json` (se `copilot`), `scripts/git_credential_gh_user.py` (se `team_memory_gh_user`) e l'allineamento SHA-256 (`project_drift`).
 
 ---
 
 ## Fase 7 — *(Opzionale)* Configura `team-memory-mcp` (condivisione live su Git)
 
 Vedi le istruzioni complete in [team-memory-mcp/README.md](team-memory-mcp/README.md).
-Imposta `TEAM_MEMORY_GIT_URL` nel tuo client MCP verso il repository Git condiviso del team (o usa il wizard in Fase 5 per generare `.mcp.json`).
+Imposta `TEAM_MEMORY_GIT_URL` nel tuo client MCP verso il repository Git condiviso del team (o usa il wizard in Fase 5 per generare `.mcp.json` e, con harness `copilot`, `.vscode/mcp.json`).
+
+Opzioni CLI: `--team-git-url`, `--team-branch`, `--team-subdir`, `--author`, `--team-gh-user` (account `gh` dedicato, senza `gh auth switch`), `--team-git-email`. Verifica: `python scripts/mcp_probe.py --config .vscode/mcp.json --server team-memory --call team_memory_status`.
 
 ---
 

@@ -33,6 +33,8 @@ python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>"
 # Non-interactive preview / apply / team rollout:
 python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --yes --dry-run
 python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --yes --team-git-url "<GIT_URL>"
+# Multi-account gh (no `gh auth switch`), same repo on dedicated branch:
+python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --yes --team-git-url "https://<user>@github.com/<org>/<repo>.git" --team-branch team-memory --team-subdir docs --team-gh-user <user> --team-git-email "<id>+<user>@users.noreply.github.com"
 ```
 
 *(On Windows PowerShell use `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit_setup.py`.)*
@@ -46,6 +48,7 @@ python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --
 6. Patches `.gitignore` with `ltm/`, `.ai-kit-backup/`, `tmp/`, and `__pycache__/` ignore rules if missing.
 7. Creates or upgrades `AGENTS.md` (with `docs/` map, structured team rules, and Caveman Mode), `CLAUDE.md`, `.github/copilot-instructions.md`, and `docs/ltm-operations.md`.
 8. Installs `scripts/backup.py` for mandatory cross-platform pre-edit external backups (outside Git) and 7-day retention checks at session end (`"FINE SESSIONE"`).
+   - If team memory is enabled: writes/merges `team-memory` in `.mcp.json` and (harness `copilot`) `.vscode/mcp.json`, preserving custom env keys; installs `scripts/mcp_probe.py`; with `--team-gh-user` installs `scripts/git_credential_gh_user.py` and injects it via `GIT_CONFIG_*` (multi-account `gh`, no `gh auth switch`, no token on disk).
 9. Removes `.kiro/` (already backed up and migrated).
 10. Runs `ltm.py regenerate` and `ltm.py validate`.
 

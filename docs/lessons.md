@@ -51,3 +51,10 @@ Registro condiviso di bug non ovvi, problemi di ambiente, limitazioni di libreri
 - **Sintomo**: `test_01_setup_idempotent_team_mcp_and_drift` falliva dopo bump `1.1.0` → `1.1.1`.
 - **Causa radice**: Asserzione hardcoded `"1.1.0"` invece di leggere `AI_KIT_VERSION` da `ai_kit_setup.py`.
 - **Soluzione / Workaround**: Estrarre `AI_KIT_VERSION` via regex da `ai-kit/scripts/ai_kit_setup.py` nel test.
+
+### [2026-12-11] team-memory-mcp: push fallisce con più account `gh` / Copilot non vede il server
+- **Autore**: spagonicgit
+- **Area**: `ai_kit_setup.py` / `team-memory-mcp` / `check_install.py`
+- **Sintomo**: (1) `fatal: unable to get password from user` su push memoria quando l'account `gh` attivo non è quello con accesso al repo; (2) Copilot VS Code non carica `team-memory` (legge `.vscode/mcp.json`, non `.mcp.json`); (3) re-run del setup cancellava env custom in `.mcp.json`; (4) `--team-subdir`/`--author` solo via edit manuale `.ai-kit.json`; (5) `check_install --with-mcp` crash `TimeoutExpired` (selftest ~55s su Windows vs timeout 30s).
+- **Causa radice**: helper globale `gh auth git-credential` usa l'account attivo; setup scriveva solo `.mcp.json` sovrascrivendo `env`; `run_cmd` non gestiva timeout.
+- **Soluzione / Workaround**: v1.1.6: `--team-gh-user`/`--team-git-email` → `scripts/git_credential_gh_user.py` iniettato via `GIT_CONFIG_*` (no `gh auth switch`, no token su file); `.vscode/mcp.json` se harness `copilot`; merge env; flag `--team-subdir`/`--author`; `scripts/mcp_probe.py` per verifica E2E; timeout selftest 180s + gestione `TimeoutExpired`.

@@ -40,6 +40,21 @@ Aggiungi questo blocco nella configurazione MCP del tuo harness (Antigravity, Cl
 | `TEAM_MEMORY_AUTHOR` | No | `git config user.name` | Nome autore inserito nei record strutturati |
 | `TEAM_MEMORY_SUBDIR` | No | `""` | Sottocartella opzionale dentro il repo (es. `docs`) |
 | `TEAM_MEMORY_LOCAL_CACHE` | No | `~/.cache/ai-kit-team-memory/<hash>` | Path della cache locale |
+| `GIT_CONFIG_COUNT` / `GIT_CONFIG_KEY_n` / `GIT_CONFIG_VALUE_n` | No | — | Config git iniettata nel solo processo MCP (credential helper per-account, `user.name`/`user.email`). Generata da `ai_kit_setup.py --team-gh-user/--team-git-email` |
+
+### Più account GitHub (`gh`) sulla stessa macchina
+
+Se l'account `gh` attivo non è quello con accesso al repo memoria, il push fallisce (`fatal: unable to get password from user`). **Non usare `gh auth switch`** (cambia l'account per tutti i workspace). Usa:
+
+```bash
+python ai_kit_setup.py <PROJECT> --yes --team-git-url https://<user>@github.com/<org>/<repo>.git \
+  --team-branch team-memory --team-subdir docs \
+  --team-gh-user <user> --team-git-email <id>+<user>@users.noreply.github.com
+```
+
+Il setup installa `scripts/git_credential_gh_user.py` (token letto al volo da `gh auth token --user <user>`, mai su file) e lo inietta nel server via `GIT_CONFIG_*` in `.mcp.json` e `.vscode/mcp.json`. Variabili env custom già presenti vengono preservate ai re-run.
+
+Verifica end-to-end: `python scripts/mcp_probe.py --config .vscode/mcp.json --server team-memory --call team_memory_status`.
 
 ---
 

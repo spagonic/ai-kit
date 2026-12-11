@@ -44,14 +44,17 @@ def check_item(name: str, ok: bool, detail: str, required: bool = True) -> dict[
 
 
 def run_cmd(cmd: list[str], cwd: Path | None = None, timeout: int = 30) -> tuple[int, str, str]:
-    proc = subprocess.run(
-        cmd,
-        cwd=str(cwd) if cwd else None,
-        capture_output=True,
-        text=True,
-        timeout=timeout,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(cwd) if cwd else None,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return 124, "", f"timeout after {timeout}s: {' '.join(cmd)}"
     return proc.returncode, proc.stdout.strip(), proc.stderr.strip()
 
 
@@ -128,7 +131,8 @@ def check_skills(skills_root: Path) -> list[dict[str, Any]]:
 def check_mcp(mcp_server: Path | None) -> list[dict[str, Any]]:
     if not mcp_server:
         return [check_item("team_memory_mcp", False, "team-memory-mcp/server.py not found", required=False)]
-    rc, out, err = run_cmd([sys.executable, str(mcp_server), "--selftest"], timeout=30)
+    # Selftest does many git clone/commit/push ops: ~55s on Windows (Defender), so allow headroom.
+    rc, out, err = run_cmd([sys.executable, str(mcp_server), "--selftest"], timeout=180)
     passed = rc == 0 and '"selftest": "passed"' in out
     detail = "selftest passed (6 tools)" if passed else (err or out or f"exit={rc}")
     return [check_item("team_memory_mcp", passed, detail)]
@@ -271,6 +275,30 @@ def check_project(project: Path, skills_root: Path | None = None, strict: bool =
                     ".mcp.json has team-memory" if mcp_ok else ".mcp.json missing or lacks team-memory",
                 )
             )
+            if "copilot" in [str(h).lower() for h in ai_cfg.get("harnesses", [])] and ai_cfg.get("write_mcp_json", True):
+                vs_json = project / ".vscode" / "mcp.json"
+                vs_ok = False
+                if vs_json.is_file():
+                    try:
+                        vs_ok = "team-memory" in (json.loads(vs_json.read_text(encoding="utf-8")).get("servers") or {})
+                    except json.JSONDecodeError:
+                        vs_ok = False
+                results.append(
+                    check_item(
+                        "project_vscode_mcp_json",
+                        vs_ok,
+                        ".vscode/mcp.json has team-memory" if vs_ok else ".vscode/mcp.json missing or lacks team-memory (Copilot)",
+                    )
+                )
+            if ai_cfg.get("team_memory_gh_user"):
+                helper_ok = (project / "scripts" / "git_credential_gh_user.py").is_file()
+                results.append(
+                    check_item(
+                        "project_git_credential_helper",
+                        helper_ok,
+                        "scripts/git_credential_gh_user.py present" if helper_ok else "scripts/git_credential_gh_user.py missing (team_memory_gh_user set)",
+                    )
+                )
 
     return results
 
