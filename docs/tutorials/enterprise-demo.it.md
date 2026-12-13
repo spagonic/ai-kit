@@ -36,12 +36,53 @@ Cosa viene creato automaticamente:
 | `/ai-kit local-doc` | Apre Web UI LTM locale (`ltm_web.py`) |
 | `/ai-kit shared-doc` | Apre Web UI docs condivisi su Git (`team_web.py`) |
 | `/ai-kit backup` | Esegue backup (se `--reason`) e apre Web UI ricerca/purge (`backup_web.py`) |
-| `/ai-kit version` | Confronta versione global vs workspace e aggiorna |
+| `ai-kit version` | Confronta versione global, workspace e remota (sola lettura) |
+| `ai-kit update` | Aggiorna skill globali e workspace (`--scan-dir`, `--sync-policy`) |
+| `ai-kit observability` | Apre Web UI log NDJSON (`observability_web.py`) |
+| `ai-kit hooks` | Installa/verifica/rimuove Git hooks `pre-commit` e `pre-push` |
 | `/ai-kit digest` | Riepilogo decisioni, lezioni e handoff del team |
 | `/ai-kit secret-scan` | Scansiona file o `--staged` per segreti/PII |
 | `/ai-kit ci-check` | Gate CI completo (`--strict --policy --scan-secrets`) |
 
-## 3. Storyboard per Video Demo (4 minuti)
+## 3. I 4 Web Server — Cosa puoi fare e come usarli
+
+Tutte e 4 le Web UI girano in locale su `127.0.0.1` (zero dipendenze esterne) e offrono una **sidebar laterale sticky e richiudibile (`☰`)** con filtro per **Progetto**:
+
+### 1. Local LTM Explorer (`ai-kit local-doc`)
+- **Cosa puoi fare**: esplorare `checkpoints`, `open threads`, `sessions` ed `events`; filtrare per **Progetto** o **File/Path**; visualizzare `last-recall.md` e conflitti; eliminare record obsoleti o eseguire **Harmonize** (`--keep-last`, compattazione eventi, chiusura thread vecchi).
+- **Come**:
+  ```bash
+  ai-kit local-doc                    # Avvia Web UI e apre il browser
+  ai-kit local-doc --port 8765        # Porta fissa
+  ```
+
+### 2. Shared Team Docs (`ai-kit shared-doc`)
+- **Cosa puoi fare**: cercare nella documentazione condivisa (`decisions.md`, `architecture.md`, `lessons.md`, `handoffs/`), filtrare per **Progetto** e **Cartella**, leggere i file e aggiornare dal repo team con **Sync Git (Pull)**.
+- **Come**:
+  ```bash
+  ai-kit shared-doc                   # Avvia Web UI documentazione condivisa
+  ai-kit shared-doc --pull            # Esegue git pull prima di aprire la UI
+  ai-kit digest                       # Riepilogo attività team da terminale
+  ```
+
+### 3. Backup Manager (`ai-kit backup`)
+- **Cosa puoi fare**: cercare snapshot pre-edit tra backup `global` (`~/.ai-kit-backups/`), `local` (`.ai-kit-backup/`) e `skills-*`; filtrare per **Scope**, **Progetto** ed **Età minima (giorni)**; ispezionare i file nello snapshot; fare purge selettivo o `> N giorni`.
+- **Come**:
+  ```bash
+  ai-kit backup                       # Apre Web UI ricerca/purge backup
+  ai-kit backup --reason "pre-edit"   # Crea snapshot e poi apre la UI
+  ai-kit backup --reason "snap" --no-web  # Solo snapshot CLI
+  ```
+
+### 4. Observability Logs (`ai-kit observability`)
+- **Cosa puoi fare**: ispezionare i log giornalieri NDJSON (`~/.ai-kit-logs/ai-kit-YYYY-MM-DD.jsonl`); filtrare per **Stato** (`ok`/`error`/`interrupted`), **Script** e **Progetto**; vedere numero file e dimensione su disco; eliminare righe o fare purge dei log più vecchi di `N` giorni (default `7`).
+- **Come**:
+  ```bash
+  ai-kit observability                # Apre Web UI Observability
+  ai-kit observability --purge-days 7 # Purge da CLI dei log > 7 giorni
+  ```
+
+## 4. Storyboard per Video Demo (4 minuti)
 
 ### Scena 1 — Il problema (0:00 - 0:45)
 - Mostra un progetto con `.cursorrules`, `CLAUDE.md`, `.kiro/` disallineati e nessun contesto tra sessioni.

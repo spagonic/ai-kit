@@ -58,3 +58,10 @@ Registro condiviso di bug non ovvi, problemi di ambiente, limitazioni di libreri
 - **Sintomo**: (1) `fatal: unable to get password from user` su push memoria quando l'account `gh` attivo non è quello con accesso al repo; (2) Copilot VS Code non carica `team-memory` (legge `.vscode/mcp.json`, non `.mcp.json`); (3) re-run del setup cancellava env custom in `.mcp.json`; (4) `--team-subdir`/`--author` solo via edit manuale `.ai-kit.json`; (5) `check_install --with-mcp` crash `TimeoutExpired` (selftest ~55s su Windows vs timeout 30s).
 - **Causa radice**: helper globale `gh auth git-credential` usa l'account attivo; setup scriveva solo `.mcp.json` sovrascrivendo `env`; `run_cmd` non gestiva timeout.
 - **Soluzione / Workaround**: v1.1.6: `--team-gh-user`/`--team-git-email` → `scripts/git_credential_gh_user.py` iniettato via `GIT_CONFIG_*` (no `gh auth switch`, no token su file); `.vscode/mcp.json` se harness `copilot`; merge env; flag `--team-subdir`/`--author`; `scripts/mcp_probe.py` per verifica E2E; timeout selftest 180s + gestione `TimeoutExpired`.
+
+### [2026-12-13] `ai-kit update` richiedeva 2 esecuzioni e test E2E inquinavano `~/.ai-kit-logs/`
+- **Autore**: AI-KIT Session
+- **Area**: `self_update.py` / `verify_ai_kit.py` / `tests/test_ai_kit.py`
+- **Sintomo**: (1) `ai-kit update` aggiornava global skills al primo lancio e il workspace solo al secondo lancio; (2) i test E2E scrivevano centinaia di voci `Temp\ai-kit-e2e-*` nei log reali `~/.ai-kit-logs/`.
+- **Causa radice**: `workspace_outdated` veniva valutato prima di `apply_update()`, e `verify_ai_kit.py`/`test_ai_kit.py` lanciavano subprocessi senza isolare `AI_KIT_LOG_DIR`/`AI_KIT_LOG_DISABLE`.
+- **Soluzione / Workaround**: In `self_update.py` (v1.0.4) rivalutare `workspace_status` dopo `apply_update()` nello stesso comando; in `test_ai_kit.py` redirigere `AI_KIT_LOG_DIR` in temp dir e in `verify_ai_kit.py` passare `AI_KIT_LOG_DISABLE=1` a tutti i subprocessi.

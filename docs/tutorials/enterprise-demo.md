@@ -36,12 +36,53 @@ Automatically provisioned:
 | `ai-kit local-doc` | Open LTM local docs/memory Web UI (`ltm_web.py`) |
 | `ai-kit shared-doc` | Open Git-backed shared team docs Web UI (`team_web.py`) |
 | `ai-kit backup` | Create backup (if `--reason`) & open Search/Purge Web UI (`backup_web.py`) |
-| `ai-kit version` | Compare global vs workspace versions & update |
+| `ai-kit version` | Show global vs workspace vs remote versions (read-only) |
+| `ai-kit update` | Apply updates to global skills & workspace(s) (`--scan-dir`, `--sync-policy`) |
+| `ai-kit observability` | Open NDJSON Logs Web UI (`observability_web.py`) |
+| `ai-kit hooks` | Install/status/uninstall Git `pre-commit` & `pre-push` hooks |
 | `ai-kit digest` | Team activity digest (`decisions`, `lessons`, `handoffs`) |
 | `ai-kit secret-scan` | Scan files or `--staged` Git diff for secrets/PII |
 | `ai-kit ci-check` | Full CI gate (`--strict --policy --scan-secrets`) |
 
-## 3. 4-Minute Video Storyboard
+## 3. The 4 Web UIs — What You Can Do & How
+
+All 4 local Web UIs bind strictly to `127.0.0.1` (zero external deps) and share a sticky collapsible left filter sidebar (`☰`) with **Project** filtering:
+
+### 1. Local LTM Explorer (`ai-kit local-doc`)
+- **What you can do**: browse `checkpoints`, `open threads`, `sessions`, and `events`; filter by **Project** or **File/Path**; inspect `last-recall.md` & conflict detection; delete stale records or run **Harmonize** (`--keep-last`, compact events, close old threads).
+- **How**:
+  ```bash
+  ai-kit local-doc                    # Launch Web UI & open browser
+  ai-kit local-doc --port 8765        # Fixed port
+  ```
+
+### 2. Shared Team Docs (`ai-kit shared-doc`)
+- **What you can do**: search shared Markdown docs (`decisions.md`, `architecture.md`, `lessons.md`, `handoffs/`), filter by **Project** and **Folder**, preview content, and pull latest team commits via **Sync Git (Pull)**.
+- **How**:
+  ```bash
+  ai-kit shared-doc                   # Launch Team Docs Web UI
+  ai-kit shared-doc --pull            # Pull latest Git commits before opening
+  ai-kit digest                       # Print recent team activity in terminal
+  ```
+
+### 3. Backup Manager (`ai-kit backup`)
+- **What you can do**: search pre-edit snapshots across `global` (`~/.ai-kit-backups/`), `local` (`.ai-kit-backup/`), and `skills-*`; filter by **Scope**, **Project**, and **Min age (days)**; inspect snapshot file lists; purge selected or `> N days` backups.
+- **How**:
+  ```bash
+  ai-kit backup                       # Open Backup Search & Purge Web UI
+  ai-kit backup --reason "pre-edit"   # Create snapshot first, then open UI
+  ai-kit backup --reason "snap" --no-web  # CLI snapshot only
+  ```
+
+### 4. Observability Logs (`ai-kit observability`)
+- **What you can do**: inspect uniform daily NDJSON execution logs (`~/.ai-kit-logs/ai-kit-YYYY-MM-DD.jsonl`); filter by **Status** (`ok`/`error`/`interrupted`), **Script**, and **Project**; check file count & byte size; delete entries or purge logs older than `N` days (default `7`).
+- **How**:
+  ```bash
+  ai-kit observability                # Open Observability Web UI
+  ai-kit observability --purge-days 7 # CLI purge of logs older than 7 days
+  ```
+
+## 4. 4-Minute Video Storyboard
 
 1. **0:00–0:45 — The Problem & Enterprise Setup**: unify fragmented `.cursorrules` / `CLAUDE.md` / `.kiro/` via `ai-kit setup . --profile enterprise`.
 2. **0:45–1:45 — Token Efficiency & LTM Continuity**: run `INIZIO SESSIONE` (`🦴` Caveman Mode) and browse checkpoints/conflicts in `ai-kit local-doc`.
