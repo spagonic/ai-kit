@@ -182,20 +182,30 @@ HTML_TEMPLATE = r"""<!doctype html>
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
-  header { padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: #0b1220; }
+  header { position: sticky; top: 0; z-index: 20; padding: 14px 24px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: #0b1220; }
+  .hdr-left { display: flex; align-items: center; gap: 10px; }
   h1 { margin: 0; font-size: 18px; }
   .stats { display: flex; gap: 16px; font-size: 13px; color: var(--muted); }
   .stats b { color: var(--text); }
-  main { max-width: 1280px; margin: 0 auto; padding: 20px 24px; }
+  .shell { display: flex; min-height: calc(100vh - 58px); }
+  aside.sidebar { inline-size: 280px; flex-shrink: 0; position: sticky; inset-block-start: 58px; block-size: calc(100dvh - 58px); overflow-y: auto; background: #111a2e; border-inline-end: 1px solid var(--border); padding: 16px; display: flex; flex-direction: column; gap: 12px; transition: margin-inline-start .2s ease; }
+  body.sb-collapsed aside.sidebar { margin-inline-start: -280px; }
+  @media (prefers-reduced-motion: reduce) { aside.sidebar { transition: none; } }
+  .f-group { display: flex; flex-direction: column; gap: 5px; }
+  .f-group label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+  .f-group input, .f-group select { inline-size: 100%; }
+  .sb-sep { border-top: 1px solid var(--border); margin: 4px 0; }
+  main { flex: 1; min-inline-size: 0; padding: 20px 24px; }
+  .table-wrapper { overflow: auto; max-inline-size: 100%; max-block-size: calc(100dvh - 140px); border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+  thead { position: sticky; inset-block-start: 0; z-index: 1; }
   .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
   input, select, button { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
-  input[type="text"] { flex: 1; min-width: 220px; }
-  input[type="number"] { width: 90px; }
   button { cursor: pointer; font-weight: 500; }
   button:hover { border-color: var(--accent); }
   button.danger { background: #7f1d1d; border-color: var(--danger); }
   button.danger:hover { background: #991b1b; }
   button.primary { background: #0369a1; border-color: var(--accent); }
+  @media (max-width: 860px) { aside.sidebar { position: fixed; left: 0; z-index: 30; box-shadow: 4px 0 24px rgba(0,0,0,.5); } }
   table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
   th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); font-size: 13px; }
   th { background: #162032; color: var(--muted); font-weight: 600; }
@@ -216,30 +226,52 @@ HTML_TEMPLATE = r"""<!doctype html>
 </head>
 <body>
 <header>
-  <h1>AI-KIT Backup Manager</h1>
+  <div class="hdr-left">
+    <button id="btn-sb" onclick="const c=document.body.classList.toggle('sb-collapsed');this.setAttribute('aria-expanded',String(!c))" aria-expanded="true" aria-controls="sidebar" aria-label="Toggle filters">&#9776;</button>
+    <h1>AI-KIT Backup Manager</h1>
+  </div>
   <div class="stats">
     <span>Totale: <b id="st-count">0</b></span>
     <span>Spazio: <b id="st-size">0 B</b></span>
     <span>Selezionati: <b id="st-sel">0</b></span>
   </div>
 </header>
-<main>
-  <div id="msg" class="msg"></div>
-  <div class="toolbar">
-    <input id="q" type="text" placeholder="Cerca per progetto, motivo, path, timestamp..." />
-    <select id="scope">
-      <option value="all">Tutti gli scope</option>
-      <option value="global">Global (~/.ai-kit-backups)</option>
-      <option value="local">Local (.ai-kit-backup)</option>
-      <option value="skills">Skills (skills-*)</option>
-    </select>
-    <label style="font-size:13px;color:var(--muted)">Età ≥ <input id="minAge" type="number" min="0" value="0" /> gg</label>
-    <button onclick="selectAllVisible()">Seleziona visibili</button>
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="Filters">
+    <div class="f-group">
+      <label for="q">Search</label>
+      <input id="q" type="text" placeholder="Cerca per progetto, motivo, path, timestamp..." />
+    </div>
+    <div class="f-group">
+      <label for="scope">Scope</label>
+      <select id="scope">
+        <option value="all">Tutti gli scope</option>
+        <option value="global">Global (~/.ai-kit-backups)</option>
+        <option value="local">Local (.ai-kit-backup)</option>
+        <option value="skills">Skills (skills-*)</option>
+      </select>
+    </div>
+    <div class="f-group">
+      <label for="projectFilter">Project</label>
+      <select id="projectFilter"><option value="all">All projects</option></select>
+    </div>
+    <div class="f-group">
+      <label for="minAge">Min age (days)</label>
+      <input id="minAge" type="number" min="0" value="0" />
+    </div>
+    <button onclick="resetFilters()">Reset filters</button>
+    <div class="sb-sep"></div>
     <button onclick="selectOld()">Seleziona &gt; 7gg</button>
-    <button class="danger" onclick="purgeSelected()">Purge selezionati</button>
     <button class="danger" onclick="pruneOlder()">Purge &gt; N gg</button>
-  </div>
-  <table>
+  </aside>
+  <main>
+    <div id="msg" class="msg"></div>
+    <div class="toolbar">
+      <button onclick="selectAllVisible()">Seleziona visibili</button>
+      <button class="danger" onclick="purgeSelected()">Purge selezionati</button>
+    </div>
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Backups">
+    <table>
     <thead>
       <tr>
         <th><input id="chkAll" type="checkbox" onchange="toggleAll(this.checked)" /></th>
@@ -254,7 +286,9 @@ HTML_TEMPLATE = r"""<!doctype html>
     </thead>
     <tbody id="rows"></tbody>
   </table>
-</main>
+    </div>
+  </main>
+</div>
 <div id="modal" class="modal" onclick="if(event.target===this)closeModal()">
   <div class="modal-card">
     <div class="modal-head">
@@ -308,12 +342,29 @@ function showMsg(txt) {
   const m = document.getElementById('msg');
   m.textContent = txt; m.style.display = 'block';
 }
+function populateProjects() {
+  const sel = document.getElementById('projectFilter');
+  const prev = sel.value || 'all';
+  const projs = Array.from(new Set(BACKUPS.map(b => b.project_name).filter(Boolean))).sort();
+  const lbl = LANG === 'it' ? 'Tutti i progetti' : 'All projects';
+  sel.innerHTML = `<option value="all">${esc(lbl)}</option>` + projs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  sel.value = projs.includes(prev) ? prev : 'all';
+}
+function resetFilters() {
+  document.getElementById('q').value = '';
+  document.getElementById('scope').value = 'all';
+  document.getElementById('projectFilter').value = 'all';
+  document.getElementById('minAge').value = '0';
+  render();
+}
 function filtered() {
   const q = document.getElementById('q').value.trim().toLowerCase();
   const sc = document.getElementById('scope').value;
+  const pr = document.getElementById('projectFilter').value;
   const minAge = parseFloat(document.getElementById('minAge').value || '0') || 0;
   return BACKUPS.filter(b => {
     if (sc !== 'all' && b.scope !== sc) return false;
+    if (pr !== 'all' && b.project_name !== pr) return false;
     if (b.age_days < minAge) return false;
     if (!q) return true;
     return [b.project_name, b.project_path, b.reason, b.name, b.path, b.created_at].join(' ').toLowerCase().includes(q);
@@ -349,6 +400,7 @@ async function refresh() {
   const res = await fetch('/api/backups');
   const data = await res.json();
   BACKUPS = data.backups || [];
+  populateProjects();
   render();
 }
 async function inspectBackup(idx) {
@@ -380,7 +432,12 @@ async function pruneOlder() {
   showMsg(`Prune completato: rimossi ${data.removed.length} backup, liberati ${fmtBytes(data.freed_bytes || 0)}.`);
   await refresh();
 }
-['q','scope','minAge'].forEach(id => document.getElementById(id).addEventListener('input', render));
+['q','scope','projectFilter','minAge'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('input', render);
+  el.addEventListener('change', render);
+});
+populateProjects();
 render();
 </script>
 </body>

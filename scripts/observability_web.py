@@ -142,18 +142,30 @@ HTML_TEMPLATE = r"""<!doctype html>
   :root { --bg:#0f172a; --panel:#1e293b; --border:#334155; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --err:#ef4444; --warn:#f59e0b; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
-  header { padding:16px 24px; border-bottom:1px solid var(--border); background:#0b1220; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  header { position:sticky; top:0; z-index:20; padding:14px 24px; border-bottom:1px solid var(--border); background:#0b1220; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  .hdr-left { display:flex; align-items:center; gap:10px; }
   h1 { margin:0; font-size:18px; }
   .stats { display:flex; flex-wrap:wrap; gap:14px; font-size:13px; color:var(--muted); }
   .stats b { color:var(--text); }
-  main { max-width:1320px; margin:0 auto; padding:20px 24px; }
-  .toolbar { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; align-items:center; }
+  .shell { display:flex; min-height:calc(100vh - 58px); }
+  aside.sidebar { inline-size:280px; flex-shrink:0; position:sticky; inset-block-start:58px; block-size:calc(100dvh - 58px); overflow-y:auto; background:#111a2e; border-inline-end:1px solid var(--border); padding:16px; display:flex; flex-direction:column; gap:12px; transition:margin-inline-start .2s ease; }
+  body.sb-collapsed aside.sidebar { margin-inline-start:-280px; }
+  @media (prefers-reduced-motion: reduce) { aside.sidebar { transition:none; } }
+  .f-group { display:flex; flex-direction:column; gap:5px; }
+  .f-group label { font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:600; }
+  .f-group input, .f-group select { inline-size:100%; }
+  .sb-sep { border-top:1px solid var(--border); margin:4px 0; }
+  main { flex:1; min-inline-size:0; padding:20px 24px; }
+  .table-wrapper { overflow:auto; max-inline-size:100%; max-block-size:calc(100dvh - 140px); border:1px solid var(--border); border-radius:8px; background:var(--panel); }
+  thead { position:sticky; inset-block-start:0; z-index:1; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; align-items:center; justify-content:space-between; }
+  .toolbar-grp { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   input, select, button { background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:8px 12px; font-size:13px; }
-  input[type="text"] { flex:1; min-width:220px; }
   input[type="number"] { width:72px; }
   button { cursor:pointer; font-weight:500; }
   button:hover { border-color:var(--accent); }
   button.danger { background:#7f1d1d; border-color:var(--err); }
+  @media (max-width:860px) { aside.sidebar { position:fixed; left:0; z-index:30; box-shadow:4px 0 24px rgba(0,0,0,.5); } }
   table { width:100%; border-collapse:collapse; background:var(--panel); border-radius:8px; overflow:hidden; border:1px solid var(--border); }
   th, td { padding:9px 12px; text-align:left; border-bottom:1px solid var(--border); font-size:13px; }
   th { background:#162032; color:var(--muted); }
@@ -167,7 +179,10 @@ HTML_TEMPLATE = r"""<!doctype html>
 </head>
 <body>
 <header>
-  <h1>AI-KIT Observability</h1>
+  <div class="hdr-left">
+    <button id="btn-sb" onclick="toggleSidebar()" aria-expanded="true" aria-controls="sidebar" aria-label="Toggle filters">&#9776;</button>
+    <h1>AI-KIT Observability</h1>
+  </div>
   <div class="stats">
     <span>Total: <b id="st-total">0</b></span>
     <span>Errors: <b id="st-err">0</b></span>
@@ -177,22 +192,49 @@ HTML_TEMPLATE = r"""<!doctype html>
     <span>Selected: <b id="st-sel">0</b></span>
   </div>
 </header>
-<main>
-  <div class="toolbar">
-    <input id="q" type="text" placeholder="Search script, project, argv, error..." />
-    <select id="status">
-      <option value="all">All statuses</option>
-      <option value="ok">ok</option>
-      <option value="error">error</option>
-      <option value="interrupted">interrupted</option>
-    </select>
-    <button onclick="selectAllVisible()" id="btn-sel">Select visible</button>
-    <button class="danger" onclick="deleteSelected()" id="btn-del">Delete selected</button>
-    <input id="purge-days" type="number" min="1" value="7" title="Retention days" />
-    <button onclick="purgeOld()" id="btn-purge">Purge &gt;Nd</button>
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="Filters">
+    <div class="f-group">
+      <label id="lbl-q" for="q">Search</label>
+      <input id="q" type="text" placeholder="Search script, project, argv, error..." />
+    </div>
+    <div class="f-group">
+      <label id="lbl-st" for="status">Status</label>
+      <select id="status">
+        <option value="all">All statuses</option>
+        <option value="ok">ok</option>
+        <option value="error">error</option>
+        <option value="interrupted">interrupted</option>
+      </select>
+    </div>
+    <div class="f-group">
+      <label id="lbl-sc" for="scriptFilter">Script</label>
+      <select id="scriptFilter"><option value="all">All scripts</option></select>
+    </div>
+    <div class="f-group">
+      <label id="lbl-pr" for="projectFilter">Project</label>
+      <select id="projectFilter"><option value="all">All projects</option></select>
+    </div>
+    <button onclick="resetFilters()" id="btn-reset">Reset filters</button>
+    <div class="sb-sep"></div>
+    <div class="f-group">
+      <label id="lbl-ret" for="purge-days">Retention (days)</label>
+      <div class="toolbar-grp">
+        <input id="purge-days" type="number" min="1" value="7" title="Retention days" />
+        <button onclick="purgeOld()" id="btn-purge">Purge &gt;Nd</button>
+      </div>
+    </div>
     <button class="danger" onclick="clearAll()" id="btn-clr">Clear all</button>
-  </div>
-  <table>
+  </aside>
+  <main>
+    <div class="toolbar">
+      <div class="toolbar-grp">
+        <button onclick="selectAllVisible()" id="btn-sel">Select visible</button>
+        <button class="danger" onclick="deleteSelected()" id="btn-del">Delete selected</button>
+      </div>
+    </div>
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Observability logs">
+    <table>
     <thead>
       <tr>
         <th><input type="checkbox" onchange="toggleAll(this.checked)" /></th>
@@ -205,18 +247,39 @@ HTML_TEMPLATE = r"""<!doctype html>
     </thead>
     <tbody id="rows"></tbody>
   </table>
-</main>
+    </div>
+  </main>
+</div>
 <script>
 const INIT = __INITIAL_DATA__;
 const LANG = INIT.lang || 'en';
 document.getElementById('purge-days').value = INIT.retention_days || 7;
 if (LANG === 'it') {
+  document.getElementById('lbl-q').textContent = 'Ricerca';
   document.getElementById('q').placeholder = 'Cerca script, progetto, parametri, errori...';
+  document.getElementById('lbl-st').textContent = 'Stato';
   document.querySelector('#status option[value="all"]').textContent = 'Tutti gli stati';
+  document.getElementById('lbl-sc').textContent = 'Script';
+  document.querySelector('#scriptFilter option[value="all"]').textContent = 'Tutti gli script';
+  document.getElementById('lbl-pr').textContent = 'Progetto';
+  document.querySelector('#projectFilter option[value="all"]').textContent = 'Tutti i progetti';
+  document.getElementById('btn-reset').textContent = 'Reset filtri';
+  document.getElementById('lbl-ret').textContent = 'Retention (giorni)';
   document.getElementById('btn-sel').textContent = 'Seleziona visibili';
   document.getElementById('btn-del').textContent = 'Elimina selezionati';
   document.getElementById('btn-purge').textContent = 'Purge >Ng';
   document.getElementById('btn-clr').textContent = 'Svuota log';
+}
+function toggleSidebar() {
+  const collapsed = document.body.classList.toggle('sb-collapsed');
+  document.getElementById('btn-sb').setAttribute('aria-expanded', String(!collapsed));
+}
+function resetFilters() {
+  document.getElementById('q').value = '';
+  document.getElementById('status').value = 'all';
+  document.getElementById('scriptFilter').value = 'all';
+  document.getElementById('projectFilter').value = 'all';
+  render();
 }
 let LOGS = INIT.logs || [];
 let FILE_COUNT = INIT.file_count || 0;
@@ -230,11 +293,27 @@ function fmtBytes(n) {
   return (i === 0 ? Math.round(v) : v.toFixed(1)) + ' ' + units[i];
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function populateSelect(id, allLabel, values) {
+  const sel = document.getElementById(id);
+  const prev = sel.value || 'all';
+  sel.innerHTML = `<option value="all">${esc(allLabel)}</option>` + values.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+  sel.value = values.includes(prev) ? prev : 'all';
+}
+function populateFilters() {
+  const scripts = Array.from(new Set(LOGS.map(l => l.script).filter(Boolean))).sort();
+  const projects = Array.from(new Set(LOGS.map(l => l.project).filter(Boolean))).sort();
+  populateSelect('scriptFilter', LANG === 'it' ? 'Tutti gli script' : 'All scripts', scripts);
+  populateSelect('projectFilter', LANG === 'it' ? 'Tutti i progetti' : 'All projects', projects);
+}
 function filtered() {
   const q = document.getElementById('q').value.trim().toLowerCase();
   const st = document.getElementById('status').value;
+  const sc = document.getElementById('scriptFilter').value;
+  const pr = document.getElementById('projectFilter').value;
   return LOGS.filter(l => {
     if (st !== 'all' && l.status !== st) return false;
+    if (sc !== 'all' && l.script !== sc) return false;
+    if (pr !== 'all' && l.project !== pr) return false;
     if (!q) return true;
     return [l.script, l.project, (l.argv||[]).join(' '), l.error || '', l.timestamp, l._file || ''].join(' ').toLowerCase().includes(q);
   });
@@ -273,6 +352,7 @@ async function refresh() {
   LOGS = data.logs || [];
   FILE_COUNT = data.file_count || 0;
   TOTAL_BYTES = data.total_bytes || 0;
+  populateFilters();
   render();
 }
 async function deleteSelected() {
@@ -294,7 +374,12 @@ async function clearAll() {
   SELECTED.clear();
   await refresh();
 }
-['q','status'].forEach(id => document.getElementById(id).addEventListener('input', render));
+['q','status','scriptFilter','projectFilter'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('input', render);
+  el.addEventListener('change', render);
+});
+populateFilters();
 render();
 </script>
 </body>
@@ -353,14 +438,24 @@ def make_handler(target: Path, lang: str = "en", retention_days: int = 7):
                 self.wfile.write(body)
                 return
             if parsed.path == "/api/logs":
+                qs = urllib.parse.parse_qs(parsed.query)
+                f_script = (qs.get("script") or [""])[0].strip()
+                f_project = (qs.get("project") or [""])[0].strip()
+                f_status = (qs.get("status") or [""])[0].strip()
+                out_logs = [
+                    item for item in logs
+                    if (not f_script or item.get("script") == f_script)
+                    and (not f_project or item.get("project") == f_project)
+                    and (not f_status or item.get("status") == f_status)
+                ]
                 self._send_json(
                     200,
                     {
                         "log_target": str(target),
                         "file_count": fcount,
                         "total_bytes": tbytes,
-                        "total": len(logs),
-                        "logs": logs,
+                        "total": len(out_logs),
+                        "logs": out_logs,
                     },
                 )
                 return

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import atexit
 import datetime as dt
 import http.server
 import json
@@ -18,6 +19,9 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+_TEST_LOG_DIR = tempfile.TemporaryDirectory(prefix="aikit-test-logs-")
+atexit.register(_TEST_LOG_DIR.cleanup)
+os.environ.setdefault("AI_KIT_LOG_DIR", _TEST_LOG_DIR.name)
 
 
 class AIKitEnterpriseTests(unittest.TestCase):
@@ -708,11 +712,25 @@ class AIKitEnterpriseTests(unittest.TestCase):
             self.assertFalse(big_today.exists())
             self.assertTrue((log_dir / f"ai-kit-{today_day}.1.jsonl").is_file())
 
-            # Multi-file read + key delete in observability_web
+            # Multi-file read + script/project filters in observability_web
             entries, fcount, tbytes = observability_web.read_logs(log_dir)
             self.assertGreaterEqual(fcount, 3)
             self.assertGreater(tbytes, 0)
             self.assertTrue(any(e.get("script") == "recent.py" for e in entries))
+            html = observability_web.render_html(entries, lang="it", file_count=fcount, total_bytes=tbytes)
+            self.assertIn('id="scriptFilter"', html)
+            self.assertIn('id="projectFilter"', html)
+            obs_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), observability_web.make_handler(log_dir, lang="it"))
+            threading.Thread(target=obs_srv.serve_forever, daemon=True).start()
+            try:
+                oport = obs_srv.server_address[1]
+                with urllib.request.urlopen(f"http://127.0.0.1:{oport}/api/logs?script=recent.py", timeout=5) as r:
+                    f_data = json.loads(r.read().decode("utf-8"))
+                self.assertEqual(f_data["total"], 1)
+                self.assertEqual(f_data["logs"][0]["script"], "recent.py")
+            finally:
+                obs_srv.shutdown()
+                obs_srv.server_close()
 
             # Configurable 7-day purge removes old_day but keeps recent_day & today
             purge_res = ai_kit_log.purge_old_logs(log_dir=log_dir, retention_days=7, now=today)

@@ -177,15 +177,20 @@ HTML_TEMPLATE = r"""<!doctype html>
   :root { --bg:#0f172a; --panel:#1e293b; --border:#334155; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; }
   * { box-sizing: border-box; }
   body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--text); height:100vh; display:flex; flex-direction:column; }
-  header { padding:12px 20px; border-bottom:1px solid var(--border); background:#0b1220; display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  header { position:sticky; top:0; z-index:20; padding:12px 20px; border-bottom:1px solid var(--border); background:#0b1220; display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .hdr-left { display:flex; align-items:center; gap:10px; }
   h1 { margin:0; font-size:17px; }
   .meta { font-size:12px; color:var(--muted); }
   .controls { display:flex; gap:8px; align-items:center; }
-  input, button { background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:7px 11px; font-size:13px; }
+  input, select, button { background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:7px 11px; font-size:13px; }
   button { cursor:pointer; }
   button:hover { border-color:var(--accent); }
-  .layout { flex:1; display:grid; grid-template-columns:300px 1fr; min-height:0; }
-  aside { border-right:1px solid var(--border); overflow:auto; padding:10px; background:#111a2e; }
+  .layout { flex:1; display:flex; min-height:0; }
+  aside.sidebar { inline-size:300px; flex-shrink:0; border-inline-end:1px solid var(--border); overflow:auto; padding:12px; background:#111a2e; display:flex; flex-direction:column; gap:10px; position:sticky; inset-block-start:58px; block-size:calc(100dvh - 58px); transition:margin-inline-start .2s ease; }
+  body.sb-collapsed aside.sidebar { margin-inline-start:-300px; }
+  @media (prefers-reduced-motion: reduce) { aside.sidebar { transition:none; } }
+  .sb-filters { display:flex; flex-direction:column; gap:8px; padding-bottom:10px; border-bottom:1px solid var(--border); }
+  .sb-filters input, .sb-filters select { width:100%; }
   .doc-item { padding:8px 10px; border-radius:6px; cursor:pointer; font-size:13px; margin-bottom:4px; word-break:break-word; }
   .doc-item:hover { background:#1e293b; }
   .doc-item.active { background:#0369a1; color:#fff; }
@@ -199,17 +204,26 @@ HTML_TEMPLATE = r"""<!doctype html>
 </head>
 <body>
 <header>
-  <div>
-    <h1>AI-KIT Shared Team Docs</h1>
-    <div class="meta" id="meta"></div>
+  <div class="hdr-left">
+    <button id="btn-sb" onclick="const c=document.body.classList.toggle('sb-collapsed');this.setAttribute('aria-expanded',String(!c))" aria-expanded="true" aria-controls="sidebar" aria-label="Toggle sidebar">&#9776;</button>
+    <div>
+      <h1>AI-KIT Shared Team Docs</h1>
+      <div class="meta" id="meta"></div>
+    </div>
   </div>
   <div class="controls">
-    <input id="q" type="text" placeholder="Cerca nei file condivisi..." />
     <button onclick="pullRepo()">Sync Git (Pull)</button>
   </div>
 </header>
 <div class="layout">
-  <aside id="list"></aside>
+  <aside id="sidebar" class="sidebar" aria-label="Document filters">
+    <div class="sb-filters">
+      <input id="q" type="text" placeholder="Cerca nei file condivisi..." />
+      <select id="projectFilter"><option value="all">All projects</option></select>
+      <select id="folderFilter"><option value="all">All folders</option></select>
+    </div>
+    <div id="list"></div>
+  </aside>
   <main id="viewer"><div class="empty">Seleziona un documento o configura team-memory.</div></main>
 </div>
 <script>
@@ -224,10 +238,33 @@ let INFO = INIT.info || {};
 let ACTIVE = DOCS.length ? DOCS[0].path : null;
 
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function populateFolders() {
+  const pSel = document.getElementById('projectFilter');
+  const pPrev = pSel.value || 'all';
+  const projs = Array.from(new Set(DOCS.map(d => d.project || INFO.project_name || INFO.branch || 'default'))).sort();
+  const pLbl = LANG === 'it' ? 'Tutti i progetti' : 'All projects';
+  pSel.innerHTML = `<option value="all">${esc(pLbl)}</option>` + projs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  pSel.value = projs.includes(pPrev) ? pPrev : 'all';
+
+  const sel = document.getElementById('folderFilter');
+  const prev = sel.value || 'all';
+  const folders = Array.from(new Set(DOCS.map(d => d.path.includes('/') ? d.path.split('/')[0] : '(root)'))).sort();
+  const lbl = LANG === 'it' ? 'Tutte le cartelle' : 'All folders';
+  sel.innerHTML = `<option value="all">${esc(lbl)}</option>` + folders.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
+  sel.value = folders.includes(prev) ? prev : 'all';
+}
 function render() {
   document.getElementById('meta').textContent = `${DOCS.length} file · branch ${INFO.branch || 'main'} · ${INFO.docs_root || 'non configurato'}`;
   const q = document.getElementById('q').value.trim().toLowerCase();
-  const filtered = DOCS.filter(d => !q || d.path.toLowerCase().includes(q) || d.content.toLowerCase().includes(q));
+  const pr = document.getElementById('projectFilter').value;
+  const fld = document.getElementById('folderFilter').value;
+  const filtered = DOCS.filter(d => {
+    const dp = d.project || INFO.project_name || INFO.branch || 'default';
+    if (pr !== 'all' && dp !== pr) return false;
+    const df = d.path.includes('/') ? d.path.split('/')[0] : '(root)';
+    if (fld !== 'all' && df !== fld) return false;
+    return !q || d.path.toLowerCase().includes(q) || d.content.toLowerCase().includes(q);
+  });
   CURRENT_DOCS = filtered;
   const list = document.getElementById('list');
   list.innerHTML = filtered.map((d, i) => {
@@ -250,9 +287,13 @@ async function pullRepo() {
   const r2 = await fetch('/api/docs');
   const d2 = await r2.json();
   DOCS = d2.docs || []; INFO = d2.info || {};
+  populateFolders();
   render();
 }
 document.getElementById('q').addEventListener('input', render);
+document.getElementById('projectFilter').addEventListener('change', render);
+document.getElementById('folderFilter').addEventListener('change', render);
+populateFolders();
 render();
 </script>
 </body>

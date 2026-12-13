@@ -56,6 +56,12 @@ UPGRADE_NOTES: list[dict[str, Any]] = [
         "destructive": False,
         "summary": "Single-pass `ai-kit update`: upgrade both global skills and workspace in one invocation.",
     },
+    {
+        "version": "1.0.5",
+        "requires_wizard": False,
+        "destructive": False,
+        "summary": "Enterprise sticky collapsible filter sidebars + Project filter across all 4 Web UIs (observability, backup, ltm, team); isolated test logging.",
+    },
 ]
 
 

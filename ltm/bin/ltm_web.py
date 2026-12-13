@@ -38,12 +38,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
-  header { padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: var(--panel-2); }
+  header { position: sticky; top: 0; z-index: 20; padding: 14px 24px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: var(--panel-2); }
+  .hdr-left { display: flex; align-items: center; gap: 10px; }
   header h1 { margin: 0; font-size: 18px; letter-spacing: .2px; }
   .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #1e293b; border: 1px solid var(--border); }
   .badge.ok { color: var(--ok); border-color: rgba(34,197,94,.4); }
   .badge.warn { color: var(--warn); border-color: rgba(245,158,11,.4); }
-  main { max-width: 1260px; margin: 0 auto; padding: 20px; display: grid; gap: 16px; }
+  .shell { display: flex; min-block-size: calc(100dvh - 60px); }
+  aside.sidebar { inline-size: 270px; flex-shrink: 0; position: sticky; inset-block-start: 60px; block-size: calc(100dvh - 60px); overflow-y: auto; background: #111a2e; border-inline-end: 1px solid var(--border); padding: 16px; display: flex; flex-direction: column; gap: 12px; transition: margin-inline-start .2s ease; }
+  body.sb-collapsed aside.sidebar { margin-inline-start: -270px; }
+  @media (prefers-reduced-motion: reduce) { aside.sidebar { transition: none; } }
+  .f-group { display: flex; flex-direction: column; gap: 5px; }
+  .f-group label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+  .f-group input, .f-group select { inline-size: 100%; }
+  main { flex: 1; min-inline-size: 0; padding: 20px; display: grid; gap: 16px; align-content: start; }
+  .table-wrapper { overflow: auto; max-inline-size: 100%; max-block-size: 520px; border: 1px solid var(--border); border-radius: 8px; }
+  thead { position: sticky; inset-block-start: 0; z-index: 1; background: var(--panel); }
+  @media (max-width: 860px) { aside.sidebar { position: fixed; left: 0; z-index: 30; box-shadow: 4px 0 24px rgba(0,0,0,.5); } }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
   .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
   .stat .label { font-size: 12px; color: var(--muted); }
@@ -81,14 +92,33 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 </head>
 <body>
 <header>
-  <div>
-    <h1>AI-KIT LTM Explorer &amp; Harmonizer</h1>
-    <div class="muted" id="projPath"></div>
+  <div class="hdr-left">
+    <button class="secondary" id="btn-sb" onclick="const c=document.body.classList.toggle('sb-collapsed');this.setAttribute('aria-expanded',String(!c))" aria-expanded="true" aria-controls="sidebar" aria-label="Toggle filters">&#9776;</button>
+    <div>
+      <h1>AI-KIT LTM Explorer &amp; Harmonizer</h1>
+      <div class="muted" id="projPath"></div>
+    </div>
   </div>
   <div id="healthBadges"></div>
 </header>
-<main>
-  <div id="statusMsg" class="msg"></div>
+<div class="shell">
+  <aside id="sidebar" class="sidebar" aria-label="Filters">
+    <div class="f-group">
+      <label for="searchBox">Search</label>
+      <input type="text" id="searchBox" placeholder="Cerca per ID, summary, file, tag...">
+    </div>
+    <div class="f-group">
+      <label for="projectFilter">Progetto</label>
+      <select id="projectFilter"><option value="all">Tutti i progetti</option></select>
+    </div>
+    <div class="f-group">
+      <label for="fileFilter">File / Path</label>
+      <select id="fileFilter"><option value="all">Tutti i file</option></select>
+    </div>
+    <button class="secondary" onclick="document.getElementById('searchBox').value='';document.getElementById('projectFilter').value='all';document.getElementById('fileFilter').value='all';renderTable();">Reset filtri</button>
+  </aside>
+  <main>
+  <section id="statusMsg" class="msg"></section>
   <section class="stats" id="statsBar"></section>
 
   <section class="card">
@@ -99,12 +129,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <button class="tab" data-store="events">Events</button>
     </div>
     <div class="toolbar">
-      <input type="text" id="searchBox" placeholder="Cerca per ID, summary, file, decisioni, tag...">
       <button class="secondary" id="selectAllBtn">Seleziona filtrati</button>
       <button class="secondary" id="clearSelBtn">Deseleziona</button>
       <button class="danger" id="deleteBtn" disabled>Elimina selezionati (0)</button>
     </div>
-    <div style="overflow:auto;">
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="LTM records">
       <table>
         <thead>
           <tr>
@@ -142,7 +171,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <pre id="lastRecallPre"></pre>
     </div>
   </section>
-</main>
+  </main>
+</div>
 
 <script>
 const STATIC_DATA = __STATIC_DATA__;
@@ -167,12 +197,36 @@ function recordId(store, r) {
   return r.id || "";
 }
 
+function populateFileFilter() {
+  if (!STATE) return;
+  const pSel = document.getElementById("projectFilter");
+  const pPrev = pSel.value || "all";
+  const list = STATE.stores[CURRENT_STORE] || [];
+  const projs = Array.from(new Set([STATE.project_root, ...list.map(r => r.project).filter(Boolean)])).filter(Boolean).sort();
+  pSel.innerHTML = `<option value="all">Tutti i progetti</option>` + projs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+  pSel.value = projs.includes(pPrev) ? pPrev : "all";
+
+  const sel = document.getElementById("fileFilter");
+  const prev = sel.value || "all";
+  const files = Array.from(new Set(list.flatMap(r => r.changed_files || r.linked_files || []))).sort();
+  sel.innerHTML = `<option value="all">Tutti i file</option>` + files.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join("");
+  sel.value = files.includes(prev) ? prev : "all";
+}
+
 function filteredRecords() {
   if (!STATE) return [];
   const q = document.getElementById("searchBox").value.trim().toLowerCase();
+  const pf = document.getElementById("projectFilter").value;
+  const ff = document.getElementById("fileFilter").value;
   const list = STATE.stores[CURRENT_STORE] || [];
-  if (!q) return [...list].reverse();
-  return [...list].reverse().filter(r => JSON.stringify(r).toLowerCase().includes(q));
+  return [...list].reverse().filter(r => {
+    if (pf !== "all" && (r.project || STATE.project_root) !== pf) return false;
+    if (ff !== "all") {
+      const files = r.changed_files || r.linked_files || [];
+      if (!files.includes(ff)) return false;
+    }
+    return !q || JSON.stringify(r).toLowerCase().includes(q);
+  });
 }
 
 function renderStats() {
@@ -192,6 +246,7 @@ function renderStats() {
   ].map(([k, v]) => `<div class="stat"><div class="label">${esc(k)}</div><div class="val">${esc(v)}</div></div>`).join("");
   document.getElementById("lastRecallPre").textContent = STATE.last_recall || "(vuoto)";
   document.getElementById("harmonizeOut").textContent = JSON.stringify(STATE.harmonize_preview, null, 2);
+  populateFileFilter();
 }
 
 function renderTable() {
@@ -306,6 +361,8 @@ async function runHarmonize(confirmApply) {
   }
 }
 
+document.getElementById("projectFilter").addEventListener("change", renderTable);
+document.getElementById("fileFilter").addEventListener("change", renderTable);
 document.getElementById("previewHarmBtn").addEventListener("click", () => runHarmonize(false));
 document.getElementById("applyHarmBtn").addEventListener("click", () => runHarmonize(true));
 

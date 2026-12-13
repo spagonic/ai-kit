@@ -8,6 +8,7 @@ and non-interactive ai_kit_setup.py execution on a temporary project.
 from __future__ import annotations
 
 import argparse
+import os
 import py_compile
 import subprocess
 import sys
@@ -60,10 +61,12 @@ def check_setup_e2e(root: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="ai-kit-e2e-") as tmp:
         proj = Path(tmp) / "sample-project"
         proj.mkdir()
+        no_log_env = {**os.environ, "AI_KIT_LOG_DISABLE": "1"}
         subprocess.run(
             [sys.executable, str(setup_script), str(proj), "--yes"],
             capture_output=True,
             text=True,
+            env=no_log_env,
             check=True,
         )
         agents = (proj / "AGENTS.md").read_text(encoding="utf-8")
@@ -86,6 +89,7 @@ def check_setup_e2e(root: Path) -> None:
             [sys.executable, str(check_script), "--skills-root", str(root), "--project", str(proj)],
             capture_output=True,
             text=True,
+            env=no_log_env,
             check=True,
         )
         subprocess.run(
@@ -93,6 +97,7 @@ def check_setup_e2e(root: Path) -> None:
             capture_output=True,
             text=True,
             cwd=str(proj),
+            env=no_log_env,
             check=True,
         )
         export_html = Path(tmp) / "snapshot.html"
@@ -101,6 +106,7 @@ def check_setup_e2e(root: Path) -> None:
             capture_output=True,
             text=True,
             cwd=str(proj),
+            env=no_log_env,
             check=True,
         )
         if not export_html.is_file() or "AI-KIT LTM Explorer" not in export_html.read_text(encoding="utf-8"):
