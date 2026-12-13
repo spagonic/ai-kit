@@ -329,6 +329,27 @@ class AIKitEnterpriseTests(unittest.TestCase):
                 proj_data = json.loads(proj_app.stdout)
                 self.assertTrue(proj_data["upgraded_projects"][0]["setup_ok"])
                 self.assertEqual(proj_data["workspace_after"]["status"], "up-to-date")
+
+                # Single-pass upgrade: both global skills and workspace start at 0.9.0 -> one --apply upgrades both
+                skills_2 = tmp_path / "skills2"
+                shutil.copytree(ROOT / "ai-kit", skills_2 / "ai-kit")
+                setup_2 = skills_2 / "ai-kit" / "scripts" / "ai_kit_setup.py"
+                setup_2.write_text(
+                    re.sub(r'AI_KIT_VERSION\s*=\s*"[^"]+"', 'AI_KIT_VERSION = "0.9.0"', setup_2.read_text(encoding="utf-8")),
+                    encoding="utf-8",
+                )
+                ws_same = tmp_path / "ws-same"
+                ws_same.mkdir()
+                (ws_same / ".ai-kit.json").write_text(json.dumps({"ai_kit_version": "0.9.0"}), encoding="utf-8")
+                single_app = subprocess.run(
+                    [sys.executable, str(self_update), "--skills-root", str(skills_2), "--base-url", base_url, "--apply", "--project", str(ws_same)],
+                    capture_output=True, text=True, check=True,
+                )
+                single_data = json.loads(single_app.stdout)
+                self.assertIsNotNone(single_data["applied"])
+                self.assertEqual(len(single_data["upgraded_projects"]), 1)
+                self.assertTrue(single_data["upgraded_projects"][0]["setup_ok"])
+                self.assertEqual(single_data["workspace_after"]["status"], "up-to-date")
             finally:
                 server.shutdown()
                 server.server_close()

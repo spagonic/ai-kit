@@ -50,6 +50,12 @@ UPGRADE_NOTES: list[dict[str, Any]] = [
         "destructive": False,
         "summary": "Daily NDJSON log rotation + configurable 7d purge, auto Git hooks (ai-kit hooks), org policy sync (policy_url), 1-line installers (install.sh / install.ps1).",
     },
+    {
+        "version": "1.0.4",
+        "requires_wizard": False,
+        "destructive": False,
+        "summary": "Single-pass `ai-kit update`: upgrade both global skills and workspace in one invocation.",
+    },
 ]
 
 
@@ -489,19 +495,6 @@ def main() -> int:
         print(json.dumps(info, indent=2))
         return 0
 
-    project_targets = list(args.projects)
-    if args.project and info.get("workspace_outdated"):
-        project_targets.append(args.project)
-
-    if not info["update_available"] and not project_targets and not args.scan_dir:
-        if args.sync_policy and args.project:
-            pol = sync_org_policy(args.project, token=args.token)
-            print(json.dumps({"status": "policy_synced", "policy_sync": pol, **info}, indent=2))
-            return 0 if pol.get("synced") else 1
-        res = {"status": "up_to_date", **info}
-        print(json.dumps(res, indent=2))
-        return 0
-
     applied = None
     if info["update_available"] and info.get("zip_url"):
         applied = apply_update(
@@ -511,10 +504,27 @@ def main() -> int:
             info["remote_sha"] or "",
             token=args.token,
         )
+
+    effective_global_ver = parse_local_version(skills_root)
+    project_targets = list(args.projects)
+    if args.project:
+        ws_now = workspace_status(args.project, effective_global_ver)
+        if ws_now["status"] in ("outdated-safe", "outdated-wizard") and args.project not in project_targets:
+            project_targets.append(args.project)
+
+    if applied is None and not project_targets and not args.scan_dir:
+        if args.sync_policy and args.project:
+            pol = sync_org_policy(args.project, token=args.token)
+            print(json.dumps({"status": "policy_synced", "policy_sync": pol, **info}, indent=2))
+            return 0 if pol.get("synced") else 1
+        res = {"status": "up_to_date", **info}
+        print(json.dumps(res, indent=2))
+        return 0
+
     upgraded = upgrade_projects(skills_root, project_targets, args.scan_dir, wizard_mode=args.wizard_mode, sync_policy=True, token=args.token) if (project_targets or args.scan_dir) else []
     out_payload: dict[str, Any] = {"status": "updated", "check": info, "applied": applied, "upgraded_projects": upgraded}
     if args.project is not None:
-        ws_after = workspace_status(args.project, parse_local_version(skills_root))
+        ws_after = workspace_status(args.project, effective_global_ver)
         out_payload["workspace_after"] = ws_after
     print(json.dumps(out_payload, indent=2))
     return 0
