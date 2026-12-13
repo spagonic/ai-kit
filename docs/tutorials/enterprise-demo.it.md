@@ -49,6 +49,7 @@ Cosa viene creato automaticamente:
 Tutte e 4 le Web UI girano in locale su `127.0.0.1` (zero dipendenze esterne) e offrono una **sidebar laterale sticky e richiudibile (`☰`)** con filtro per **Progetto**:
 
 ### 1. Local LTM Explorer (`ai-kit local-doc`)
+![Local LTM Explorer](../assets/ui-local-doc.png)
 - **Cosa puoi fare**: esplorare `checkpoints`, `open threads`, `sessions` ed `events`; filtrare per **Progetto** o **File/Path**; visualizzare `last-recall.md` e conflitti; eliminare record obsoleti o eseguire **Harmonize** (`--keep-last`, compattazione eventi, chiusura thread vecchi).
 - **Come**:
   ```bash
@@ -57,6 +58,7 @@ Tutte e 4 le Web UI girano in locale su `127.0.0.1` (zero dipendenze esterne) e 
   ```
 
 ### 2. Shared Team Docs (`ai-kit shared-doc`)
+![Shared Team Docs](../assets/ui-shared-doc.png)
 - **Cosa puoi fare**: cercare nella documentazione condivisa (`decisions.md`, `architecture.md`, `lessons.md`, `handoffs/`), filtrare per **Progetto** e **Cartella**, leggere i file e aggiornare dal repo team con **Sync Git (Pull)**.
 - **Come**:
   ```bash
@@ -66,6 +68,7 @@ Tutte e 4 le Web UI girano in locale su `127.0.0.1` (zero dipendenze esterne) e 
   ```
 
 ### 3. Backup Manager (`ai-kit backup`)
+![Backup Manager](../assets/ui-backup.png)
 - **Cosa puoi fare**: cercare snapshot pre-edit tra backup `global` (`~/.ai-kit-backups/`), `local` (`.ai-kit-backup/`) e `skills-*`; filtrare per **Scope**, **Progetto** ed **Età minima (giorni)**; ispezionare i file nello snapshot; fare purge selettivo o `> N giorni`.
 - **Come**:
   ```bash
@@ -75,6 +78,7 @@ Tutte e 4 le Web UI girano in locale su `127.0.0.1` (zero dipendenze esterne) e 
   ```
 
 ### 4. Observability Logs (`ai-kit observability`)
+![Observability Logs](../assets/ui-observability.png)
 - **Cosa puoi fare**: ispezionare i log giornalieri NDJSON (`~/.ai-kit-logs/ai-kit-YYYY-MM-DD.jsonl`); filtrare per **Stato** (`ok`/`error`/`interrupted`), **Script** e **Progetto**; vedere numero file e dimensione su disco; eliminare righe o fare purge dei log più vecchi di `N` giorni (default `7`).
 - **Come**:
   ```bash

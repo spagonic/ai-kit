@@ -49,6 +49,7 @@ Automatically provisioned:
 All 4 local Web UIs bind strictly to `127.0.0.1` (zero external deps) and share a sticky collapsible left filter sidebar (`☰`) with **Project** filtering:
 
 ### 1. Local LTM Explorer (`ai-kit local-doc`)
+![Local LTM Explorer](../assets/ui-local-doc.png)
 - **What you can do**: browse `checkpoints`, `open threads`, `sessions`, and `events`; filter by **Project** or **File/Path**; inspect `last-recall.md` & conflict detection; delete stale records or run **Harmonize** (`--keep-last`, compact events, close old threads).
 - **How**:
   ```bash
@@ -57,6 +58,7 @@ All 4 local Web UIs bind strictly to `127.0.0.1` (zero external deps) and share 
   ```
 
 ### 2. Shared Team Docs (`ai-kit shared-doc`)
+![Shared Team Docs](../assets/ui-shared-doc.png)
 - **What you can do**: search shared Markdown docs (`decisions.md`, `architecture.md`, `lessons.md`, `handoffs/`), filter by **Project** and **Folder**, preview content, and pull latest team commits via **Sync Git (Pull)**.
 - **How**:
   ```bash
@@ -66,6 +68,7 @@ All 4 local Web UIs bind strictly to `127.0.0.1` (zero external deps) and share 
   ```
 
 ### 3. Backup Manager (`ai-kit backup`)
+![Backup Manager](../assets/ui-backup.png)
 - **What you can do**: search pre-edit snapshots across `global` (`~/.ai-kit-backups/`), `local` (`.ai-kit-backup/`), and `skills-*`; filter by **Scope**, **Project**, and **Min age (days)**; inspect snapshot file lists; purge selected or `> N days` backups.
 - **How**:
   ```bash
@@ -75,6 +78,7 @@ All 4 local Web UIs bind strictly to `127.0.0.1` (zero external deps) and share 
   ```
 
 ### 4. Observability Logs (`ai-kit observability`)
+![Observability Logs](../assets/ui-observability.png)
 - **What you can do**: inspect uniform daily NDJSON execution logs (`~/.ai-kit-logs/ai-kit-YYYY-MM-DD.jsonl`); filter by **Status** (`ok`/`error`/`interrupted`), **Script**, and **Project**; check file count & byte size; delete entries or purge logs older than `N` days (default `7`).
 - **How**:
   ```bash
