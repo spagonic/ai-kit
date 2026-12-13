@@ -42,6 +42,7 @@ COMMANDS_EN: list[tuple[str, str]] = [
     ("doctor", "Full health check for global skills, project, LTM & MCP (check_install.py)"),
     ("ci-check", "CI/PR gate: strict check + org policy (ai-kit.policy.json) + secret scan"),
     ("secret-scan", "Scan files or staged Git diff for secrets/PII (secret_guard.py)"),
+    ("hooks", "Install/uninstall/check pre-commit & pre-push Git hooks (hooks_mgr.py)"),
     ("digest", "Team shared activity digest on team-memory (team_web.py --digest)"),
     ("ltm", "Pass-through to LTM CLI (health, search, sessions, harmonize, ...)"),
     ("mcp-probe", "Probe configured MCP servers in .mcp.json (mcp_probe.py)"),
@@ -61,6 +62,7 @@ COMMANDS_IT: list[tuple[str, str]] = [
     ("doctor", "Diagnostica completa skill globali, progetto, LTM e MCP (check_install.py)"),
     ("ci-check", "Gate CI/PR: verifica strict + org policy (ai-kit.policy.json) + secret scan"),
     ("secret-scan", "Scansione segreti/PII su file o staged Git (secret_guard.py)"),
+    ("hooks", "Installa/rimuovi/verifica Git hooks pre-commit e pre-push (hooks_mgr.py)"),
     ("digest", "Riepilogo attività team condivisa su team-memory (team_web.py --digest)"),
     ("ltm", "Passthrough CLI LTM (health, search, sessions, harmonize, ...)"),
     ("mcp-probe", "Testa server MCP configurati in .mcp.json (mcp_probe.py)"),
@@ -392,6 +394,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if cmd == "install-cli":
         return install_cli(rest)
+
+    if cmd == "hooks":
+        hooks_py = SCRIPTS_DIR / "hooks_mgr.py"
+        h_args = list(rest) if "--project" in rest else [*rest, "--project", str(proj)]
+        return _run([sys.executable, str(hooks_py), *h_args], cwd=proj, lang=lang)
 
     if cmd == "observability":
         obs_web = proj / "scripts" / "observability_web.py"

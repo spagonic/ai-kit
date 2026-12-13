@@ -18,9 +18,13 @@ from pathlib import Path
 
 def check_syntax(root: Path) -> None:
     targets = [
+        root / "ai-kit" / "scripts" / "ai_kit.py",
         root / "ai-kit" / "scripts" / "ai_kit_setup.py",
         root / "ai-kit" / "scripts" / "check_install.py",
+        root / "ai-kit" / "scripts" / "hooks_mgr.py",
         root / "ai-kit" / "scripts" / "self_update.py",
+        root / "ai-kit" / "resources" / "ai_kit_log.py",
+        root / "ai-kit" / "resources" / "observability_web.py",
         root / "ai-kit" / "resources" / "backup.py",
         root / "ai-kit" / "resources" / "ltm.py",
         root / "ai-kit" / "resources" / "ltm_web.py",

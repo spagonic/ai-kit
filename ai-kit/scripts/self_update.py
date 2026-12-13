@@ -44,6 +44,12 @@ UPGRADE_NOTES: list[dict[str, Any]] = [
         "destructive": False,
         "summary": "NDJSON observability logging + Web UI, doctor storage telemetry, Secure by Design directive, English standardization, Linux/cross-OS fixes, versionless demo GIF.",
     },
+    {
+        "version": "1.0.3",
+        "requires_wizard": False,
+        "destructive": False,
+        "summary": "Daily NDJSON log rotation + configurable 7d purge, auto Git hooks (ai-kit hooks), org policy sync (policy_url), 1-line installers (install.sh / install.ps1).",
+    },
 ]
 
 
@@ -348,11 +354,47 @@ def apply_update(skills_root: Path, zip_url: str, remote_version: str, remote_sh
     return {"updated_dirs": updated_dirs, "backup_dir": backup_dir, "installed": meta}
 
 
+def sync_org_policy(project: Path, policy_url: str = "", token: str = "") -> dict[str, Any]:
+    """Fetch and atomically update ai-kit.policy.json from an HTTPS org policy URL."""
+    url = policy_url.strip()
+    if not url:
+        cfg_file = project / ".ai-kit.json"
+        if cfg_file.is_file():
+            try:
+                url = str(json.loads(cfg_file.read_text(encoding="utf-8")).get("policy_url", "")).strip()
+            except Exception:
+                url = ""
+    if not url:
+        return {"synced": False, "reason": "no_policy_url"}
+
+    parsed = urllib.parse.urlparse(url)
+    is_local_http = parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost")
+    if parsed.scheme != "https" and not is_local_http:
+        return {"synced": False, "error": "policy_url must use https:// (or localhost for testing)"}
+
+    headers = {"Accept": "application/json", "User-Agent": "ai-kit-self-update"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310
+        raw = resp.read().decode("utf-8")
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        return {"synced": False, "error": "remote policy must be a JSON object"}
+    out_file = project / "ai-kit.policy.json"
+    tmp_file = project / "ai-kit.policy.json.tmp"
+    tmp_file.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp_file, out_file)
+    return {"synced": True, "url": url, "path": str(out_file)}
+
+
 def upgrade_projects(
     skills_root: Path,
     projects: list[Path],
     scan_dir: Path | None,
     wizard_mode: str = "non-interactive",
+    sync_policy: bool = True,
+    token: str = "",
 ) -> list[dict[str, Any]]:
     targets = discover_projects(projects, scan_dir)
     global_ver = parse_local_version(skills_root)
@@ -384,6 +426,7 @@ def upgrade_projects(
             })
             continue
         s_proc = subprocess.run([sys.executable, str(setup_py), str(proj), "--yes"], capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+        pol_res = sync_org_policy(proj, token=token) if sync_policy else {"synced": False, "reason": "disabled"}
         c_proc = subprocess.run([sys.executable, str(check_py), "--skills-root", str(skills_root), "--project", str(proj), "--strict"], capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
         results.append({
             "project": str(proj),
@@ -391,6 +434,7 @@ def upgrade_projects(
             "setup_ok": s_proc.returncode == 0,
             "strict_check_ok": c_proc.returncode == 0,
             "wizard_required": needs_wizard,
+            "policy_sync": pol_res,
         })
     return results
 
@@ -411,6 +455,7 @@ def main() -> int:
     parser.add_argument("--wizard-mode", choices=["non-interactive", "auto", "interactive"], default="non-interactive", help="How to upgrade workspaces (auto runs wizard if breaking/interactive changes exist)")
     parser.add_argument("--projects", nargs="*", type=Path, default=[], help="Optional projects to upgrade after --apply")
     parser.add_argument("--scan-dir", type=Path, default=None, help="Optional parent dir to auto-upgrade .ai-kit.json projects")
+    parser.add_argument("--sync-policy", action="store_true", help="Sync ai-kit.policy.json from configured policy_url")
     args = parser.parse_args()
     if args.target and args.project is None:
         args.project = Path(args.target)
@@ -449,6 +494,10 @@ def main() -> int:
         project_targets.append(args.project)
 
     if not info["update_available"] and not project_targets and not args.scan_dir:
+        if args.sync_policy and args.project:
+            pol = sync_org_policy(args.project, token=args.token)
+            print(json.dumps({"status": "policy_synced", "policy_sync": pol, **info}, indent=2))
+            return 0 if pol.get("synced") else 1
         res = {"status": "up_to_date", **info}
         print(json.dumps(res, indent=2))
         return 0
@@ -462,7 +511,7 @@ def main() -> int:
             info["remote_sha"] or "",
             token=args.token,
         )
-    upgraded = upgrade_projects(skills_root, project_targets, args.scan_dir, wizard_mode=args.wizard_mode) if (project_targets or args.scan_dir) else []
+    upgraded = upgrade_projects(skills_root, project_targets, args.scan_dir, wizard_mode=args.wizard_mode, sync_policy=True, token=args.token) if (project_targets or args.scan_dir) else []
     out_payload: dict[str, Any] = {"status": "updated", "check": info, "applied": applied, "upgraded_projects": upgraded}
     if args.project is not None:
         ws_after = workspace_status(args.project, parse_local_version(skills_root))

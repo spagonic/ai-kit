@@ -29,7 +29,7 @@ from typing import Any
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 RESOURCES = SKILL_ROOT / "resources"
-AI_KIT_VERSION = "1.0.2"
+AI_KIT_VERSION = "1.0.3"
 AI_KIT_CONFIG_FILE = ".ai-kit.json"
 AI_KIT_START = "<!-- AI-KIT:START -->"
 AI_KIT_END = "<!-- AI-KIT:END -->"
@@ -146,6 +146,9 @@ def load_config(project: Path) -> dict[str, Any]:
         "caveman_level": "full",
         "backup_location": "global",
         "language": "auto",
+        "log_retention_days": 7,
+        "policy_url": "",
+        "install_hooks": False,
         "enable_team_mcp": False,
         "team_memory_git_url": "",
         "team_memory_branch": "main",
@@ -1009,6 +1012,9 @@ def main() -> int:
     parser.add_argument("--backup-location", choices=["global", "local"], default=None, help="Where scripts/backup.py stores backups (global=~/.ai-kit-backups or local=.ai-kit-backup)")
     parser.add_argument("--profile", choices=["minimal", "standard", "enterprise"], default=None, help="Onboarding preset profile")
     parser.add_argument("--lang", choices=["auto", "en", "it"], default=None, help="Preferred CLI language (auto=OS locale, en, it)")
+    parser.add_argument("--log-retention-days", type=int, default=None, help="NDJSON log retention days before purge (default: 7, 0=disable)")
+    parser.add_argument("--policy-url", default=None, help="HTTPS URL to sync org ai-kit.policy.json during updates")
+    parser.add_argument("--install-hooks", action="store_true", help="Install Git pre-commit (secret scan) and pre-push (ci-check) hooks")
     parser.add_argument("--team-git-url", default="", help="Enable team-memory-mcp with shared Git URL (or set AI_KIT_TEAM_GIT_URL)")
     parser.add_argument("--team-branch", default="", help="Team memory Git branch (default: main or AI_KIT_TEAM_BRANCH)")
     parser.add_argument("--team-subdir", default=None, help="Subfolder inside team memory repo (e.g. docs)")
@@ -1038,6 +1044,12 @@ def main() -> int:
             cfg["backup_location"] = args.backup_location
         if args.lang:
             cfg["language"] = args.lang
+        if args.log_retention_days is not None:
+            cfg["log_retention_days"] = max(0, args.log_retention_days)
+        if args.policy_url is not None:
+            cfg["policy_url"] = args.policy_url.strip()
+        if args.install_hooks:
+            cfg["install_hooks"] = True
         if args.profile == "minimal":
             cfg["enable_ltm"] = False
             cfg["enable_enterprise_docs"] = False
@@ -1051,6 +1063,8 @@ def main() -> int:
             cfg["enable_enterprise_docs"] = True
             cfg["enable_caveman"] = True
             cfg["backup_location"] = args.backup_location or "global"
+            if (p / ".git").exists():
+                cfg["install_hooks"] = True
             policy_file = p / "ai-kit.policy.json"
             if not policy_file.exists() and not args.dry_run:
                 policy_file.write_text(
@@ -1089,7 +1103,14 @@ def main() -> int:
                 continue
             dry_run = dry_run or wiz_dry
 
-        results.append(apply_to_project(p, cfg, dry_run=dry_run))
+        res = apply_to_project(p, cfg, dry_run=dry_run)
+        if not dry_run and cfg.get("install_hooks") and (p / ".git").exists():
+            try:
+                import hooks_mgr
+                res["hooks"] = hooks_mgr.install_hooks(p)
+            except Exception as exc:
+                res["hooks"] = {"ok": False, "error": str(exc)}
+        results.append(res)
 
     print(json.dumps(results, indent=2, ensure_ascii=False))
     return 0

@@ -20,6 +20,10 @@ Guida operativa per installare **AI-KIT** (`ai-kit` + `caveman` + `team-memory-m
 
 ## Fase 2 — Scarica AI-KIT ed entra nella cartella
 
+### Opzione 0 — Installer 1-riga (più veloce)
+- **Linux / macOS**: `curl -fsSL https://raw.githubusercontent.com/spagonic/ai-kit/main/install.sh | sh`
+- **Windows (PowerShell)**: `irm https://raw.githubusercontent.com/spagonic/ai-kit/main/install.ps1 | iex`
+
 ### Opzione 1 — Da Git (consigliata)
 
 ```bash

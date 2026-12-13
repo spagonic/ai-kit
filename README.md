@@ -21,6 +21,18 @@ Step-by-step tutorial & video storyboard: [docs/tutorials/enterprise-demo.md](do
 
 > **Prerequisites**: Python 3.10+ and Git in `PATH` (no external packages needed). Run `prereq_check.py` first to verify your OS and get exact install commands if anything is missing.
 
+### Quick 1-Line Install
+- **Linux / macOS**:
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/spagonic/ai-kit/main/install.sh | sh
+  ```
+- **Windows (PowerShell)**:
+  ```powershell
+  irm https://raw.githubusercontent.com/spagonic/ai-kit/main/install.ps1 | iex
+  ```
+
+### Manual Setup
+
 1. **Download AI-KIT** — clone this repo or download `ai-kit.zip` from [GitHub Releases](https://github.com/spagonic/ai-kit/releases):
    ```bash
    git clone https://github.com/spagonic/ai-kit.git
@@ -87,7 +99,8 @@ Run `ai-kit <command>` from any terminal, or type `/ai-kit <command>` in chat:
 | `ai-kit version` | Show global vs workspace vs remote versions (read-only) |
 | `ai-kit update` | Apply updates to global skills & workspace(s) (`--scan-dir`, `--projects`, `--wizard-mode`) |
 | `ai-kit backup` | Create backup (if `--reason`) and launch Backup Search & Purge Web UI (`backup_web.py`) |
-| `ai-kit observability` | Launch Observability Web UI to search/filter/purge NDJSON logs (`observability_web.py`) |
+| `ai-kit observability` | Launch Observability Web UI to search/filter/purge daily NDJSON logs (`--purge-days`, default 7d) |
+| `ai-kit hooks` | Install/status/uninstall Git `pre-commit` (secret scan) & `pre-push` (`ci-check`) hooks |
 | `ai-kit setup` | Run setup/migration wizard (`--profile minimal\|standard\|enterprise`) |
 | `ai-kit doctor` | Full health check (skills, project, LTM, `.mcp.json`, MCP selftest) |
 | `ai-kit ci-check` | CI/PR gate (`--strict --policy --scan-secrets`) |

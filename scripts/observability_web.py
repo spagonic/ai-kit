@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """observability_web.py — AI-KIT Observability & Structured Logs Web UI.
 
-Stdlib-only local web server (127.0.0.1) to search, filter, inspect, and
-delete NDJSON execution logs (~/.ai-kit-logs/ai-kit.jsonl).
+Stdlib-only local web server (127.0.0.1) to search, filter, inspect, rotate,
+and purge daily NDJSON execution logs (~/.ai-kit-logs/ai-kit-YYYY-MM-DD.jsonl).
 
 Examples:
   python scripts/observability_web.py
+  python scripts/observability_web.py --purge-days 7
   python scripts/observability_web.py --export-html tmp/observability.html
 """
 
@@ -22,6 +23,12 @@ import urllib.parse
 import webbrowser
 from pathlib import Path
 from typing import Any
+
+_HERE = Path(__file__).resolve().parent
+if str(_HERE) not in sys.path:
+    sys.path.insert(0, str(_HERE))
+
+from ai_kit_log import default_log_dir, get_retention_days, purge_old_logs
 
 
 def detect_lang(override: str = "auto") -> str:
@@ -44,39 +51,84 @@ def detect_lang(override: str = "auto") -> str:
     return "en"
 
 
-def default_log_file() -> Path:
-    env_p = os.environ.get("AI_KIT_LOG_FILE", "").strip()
-    return Path(env_p).expanduser().resolve() if env_p else (Path.home() / ".ai-kit-logs" / "ai-kit.jsonl")
-
-
-def read_logs(log_path: Path) -> list[dict[str, Any]]:
-    if not log_path.is_file():
+def _list_log_files(target: Path) -> list[Path]:
+    if target.is_file():
+        return [target]
+    if not target.is_dir():
         return []
+    files = [
+        p for p in target.iterdir()
+        if p.is_file() and p.name.startswith("ai-kit") and (p.name.endswith(".jsonl") or ".jsonl." in p.name)
+    ]
+    return sorted(files, key=lambda p: p.name, reverse=True)
+
+
+def _resolve_target(log_file_arg: str = "", log_dir_arg: str = "") -> Path:
+    if log_file_arg.strip():
+        return Path(log_file_arg).expanduser().resolve()
+    if log_dir_arg.strip():
+        return Path(log_dir_arg).expanduser().resolve()
+    env_f = os.environ.get("AI_KIT_LOG_FILE", "").strip()
+    if env_f:
+        return Path(env_f).expanduser().resolve()
+    return default_log_dir()
+
+
+def read_logs(target: Path) -> tuple[list[dict[str, Any]], int, int]:
+    files = _list_log_files(target)
     entries: list[dict[str, Any]] = []
-    for idx, line in enumerate(log_path.read_text(encoding="utf-8", errors="replace").splitlines()):
-        raw = line.strip()
-        if not raw:
-            continue
+    total_bytes = 0
+    for fpath in files:
         try:
-            obj = json.loads(raw)
-            if isinstance(obj, dict):
-                obj["_idx"] = idx
-                entries.append(obj)
-        except json.JSONDecodeError:
+            total_bytes += fpath.stat().st_size
+            lines = fpath.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
             continue
-    entries.reverse()  # newest first
-    return entries
+        file_entries: list[dict[str, Any]] = []
+        for idx, line in enumerate(lines):
+            raw = line.strip()
+            if not raw:
+                continue
+            try:
+                obj = json.loads(raw)
+                if isinstance(obj, dict):
+                    obj["_file"] = fpath.name
+                    obj["_idx"] = idx
+                    obj["_key"] = f"{fpath.name}:{idx}"
+                    file_entries.append(obj)
+            except json.JSONDecodeError:
+                continue
+        file_entries.reverse()
+        entries.extend(file_entries)
+    return entries, len(files), total_bytes
 
 
-def delete_log_indices(log_path: Path, indices: set[int]) -> int:
-    if not log_path.is_file() or not indices:
-        return 0
-    lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
-    kept = [ln for i, ln in enumerate(lines) if i not in indices]
-    removed = len(lines) - len(kept)
-    tmp = log_path.with_suffix(".jsonl.tmp")
-    tmp.write_text("\n".join(kept) + ("\n" if kept else ""), encoding="utf-8")
-    os.replace(tmp, log_path)
+def delete_log_keys(target: Path, keys: list[str]) -> int:
+    by_file: dict[str, set[int]] = {}
+    for k in keys:
+        if ":" in k:
+            fname, idx_s = k.rsplit(":", 1)
+        else:
+            fname, idx_s = target.name, k
+        try:
+            by_file.setdefault(fname, set()).add(int(idx_s))
+        except ValueError:
+            continue
+
+    base_dir = target.parent if target.is_file() else target
+    removed = 0
+    for fname, idx_set in by_file.items():
+        if not idx_set:
+            continue
+        fpath = (base_dir / fname).resolve()
+        if fpath.parent != base_dir.resolve() or not fpath.is_file():
+            continue
+        lines = fpath.read_text(encoding="utf-8", errors="replace").splitlines()
+        kept = [ln for i, ln in enumerate(lines) if i not in idx_set]
+        removed += len(lines) - len(kept)
+        tmp = fpath.with_suffix(".jsonl.tmp")
+        tmp.write_text("\n".join(kept) + ("\n" if kept else ""), encoding="utf-8")
+        os.replace(tmp, fpath)
     return removed
 
 
@@ -92,12 +144,13 @@ HTML_TEMPLATE = r"""<!doctype html>
   body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
   header { padding:16px 24px; border-bottom:1px solid var(--border); background:#0b1220; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
   h1 { margin:0; font-size:18px; }
-  .stats { display:flex; gap:16px; font-size:13px; color:var(--muted); }
+  .stats { display:flex; flex-wrap:wrap; gap:14px; font-size:13px; color:var(--muted); }
   .stats b { color:var(--text); }
   main { max-width:1320px; margin:0 auto; padding:20px 24px; }
   .toolbar { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; align-items:center; }
   input, select, button { background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:8px 12px; font-size:13px; }
   input[type="text"] { flex:1; min-width:220px; }
+  input[type="number"] { width:72px; }
   button { cursor:pointer; font-weight:500; }
   button:hover { border-color:var(--accent); }
   button.danger { background:#7f1d1d; border-color:var(--err); }
@@ -119,6 +172,8 @@ HTML_TEMPLATE = r"""<!doctype html>
     <span>Total: <b id="st-total">0</b></span>
     <span>Errors: <b id="st-err">0</b></span>
     <span>Avg: <b id="st-avg">0 ms</b></span>
+    <span>Files: <b id="st-files">0</b></span>
+    <span>Size: <b id="st-size">0 B</b></span>
     <span>Selected: <b id="st-sel">0</b></span>
   </div>
 </header>
@@ -133,6 +188,8 @@ HTML_TEMPLATE = r"""<!doctype html>
     </select>
     <button onclick="selectAllVisible()" id="btn-sel">Select visible</button>
     <button class="danger" onclick="deleteSelected()" id="btn-del">Delete selected</button>
+    <input id="purge-days" type="number" min="1" value="7" title="Retention days" />
+    <button onclick="purgeOld()" id="btn-purge">Purge &gt;Nd</button>
     <button class="danger" onclick="clearAll()" id="btn-clr">Clear all</button>
   </div>
   <table>
@@ -152,16 +209,26 @@ HTML_TEMPLATE = r"""<!doctype html>
 <script>
 const INIT = __INITIAL_DATA__;
 const LANG = INIT.lang || 'en';
+document.getElementById('purge-days').value = INIT.retention_days || 7;
 if (LANG === 'it') {
   document.getElementById('q').placeholder = 'Cerca script, progetto, parametri, errori...';
   document.querySelector('#status option[value="all"]').textContent = 'Tutti gli stati';
   document.getElementById('btn-sel').textContent = 'Seleziona visibili';
   document.getElementById('btn-del').textContent = 'Elimina selezionati';
+  document.getElementById('btn-purge').textContent = 'Purge >Ng';
   document.getElementById('btn-clr').textContent = 'Svuota log';
 }
 let LOGS = INIT.logs || [];
+let FILE_COUNT = INIT.file_count || 0;
+let TOTAL_BYTES = INIT.total_bytes || 0;
 const SELECTED = new Set();
 
+function fmtBytes(n) {
+  const units = ['B','KB','MB','GB'];
+  let v = Number(n || 0), i = 0;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return (i === 0 ? Math.round(v) : v.toFixed(1)) + ' ' + units[i];
+}
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function filtered() {
   const q = document.getElementById('q').value.trim().toLowerCase();
@@ -169,17 +236,18 @@ function filtered() {
   return LOGS.filter(l => {
     if (st !== 'all' && l.status !== st) return false;
     if (!q) return true;
-    return [l.script, l.project, (l.argv||[]).join(' '), l.error || '', l.timestamp].join(' ').toLowerCase().includes(q);
+    return [l.script, l.project, (l.argv||[]).join(' '), l.error || '', l.timestamp, l._file || ''].join(' ').toLowerCase().includes(q);
   });
 }
 function render() {
   const list = filtered();
   document.getElementById('rows').innerHTML = list.map(l => {
-    const chk = SELECTED.has(l._idx) ? 'checked' : '';
+    const key = l._key || String(l._idx);
+    const chk = SELECTED.has(key) ? 'checked' : '';
     const args = (l.argv || []).join(' ');
     const err = l.error ? `<div style="color:#fca5a5">${esc(l.error)}</div>` : '';
     return `<tr>
-      <td><input type="checkbox" ${chk} onchange="toggleOne(${l._idx}, this.checked)" /></td>
+      <td><input type="checkbox" ${chk} onchange="toggleOne('${esc(key)}', this.checked)" /></td>
       <td class="mono">${esc(l.timestamp)}</td>
       <td><b>${esc(l.script)}</b> <span class="mono">(${esc(l.os || '')})</span></td>
       <td><span class="badge b-${esc(l.status)}">${esc(l.status)}</span></td>
@@ -192,21 +260,31 @@ function render() {
   document.getElementById('st-total').textContent = list.length;
   document.getElementById('st-err').textContent = errs;
   document.getElementById('st-avg').textContent = avg.toFixed(1) + ' ms';
+  document.getElementById('st-files').textContent = FILE_COUNT;
+  document.getElementById('st-size').textContent = fmtBytes(TOTAL_BYTES);
   document.getElementById('st-sel').textContent = SELECTED.size;
 }
-function toggleOne(idx, on) { if (on) SELECTED.add(idx); else SELECTED.delete(idx); render(); }
-function toggleAll(on) { filtered().forEach(l => on ? SELECTED.add(l._idx) : SELECTED.delete(l._idx)); render(); }
+function toggleOne(key, on) { if (on) SELECTED.add(key); else SELECTED.delete(key); render(); }
+function toggleAll(on) { filtered().forEach(l => { const k = l._key || String(l._idx); on ? SELECTED.add(k) : SELECTED.delete(k); }); render(); }
 function selectAllVisible() { toggleAll(true); }
 async function refresh() {
   const res = await fetch('/api/logs');
   const data = await res.json();
   LOGS = data.logs || [];
+  FILE_COUNT = data.file_count || 0;
+  TOTAL_BYTES = data.total_bytes || 0;
   render();
 }
 async function deleteSelected() {
-  const indices = Array.from(SELECTED);
-  if (!indices.length) return;
-  await fetch('/api/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({indices}) });
+  const keys = Array.from(SELECTED);
+  if (!keys.length) return;
+  await fetch('/api/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({keys}) });
+  SELECTED.clear();
+  await refresh();
+}
+async function purgeOld() {
+  const days = Math.max(1, parseInt(document.getElementById('purge-days').value || '7', 10));
+  await fetch('/api/purge-old', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({days}) });
   SELECTED.clear();
   await refresh();
 }
@@ -224,12 +302,27 @@ render();
 """
 
 
-def render_html(logs: list[dict[str, Any]], lang: str = "en") -> str:
-    payload = json.dumps({"lang": lang, "logs": logs}, ensure_ascii=False).replace("</", "<\\/")
+def render_html(
+    logs: list[dict[str, Any]],
+    lang: str = "en",
+    file_count: int = 0,
+    total_bytes: int = 0,
+    retention_days: int = 7,
+) -> str:
+    payload = json.dumps(
+        {
+            "lang": lang,
+            "logs": logs,
+            "file_count": file_count,
+            "total_bytes": total_bytes,
+            "retention_days": retention_days,
+        },
+        ensure_ascii=False,
+    ).replace("</", "<\\/")
     return HTML_TEMPLATE.replace("__INITIAL_DATA__", payload)
 
 
-def make_handler(log_path: Path, lang: str = "en"):
+def make_handler(target: Path, lang: str = "en", retention_days: int = 7):
     class ObsHandler(http.server.BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:
             return
@@ -248,9 +341,11 @@ def make_handler(log_path: Path, lang: str = "en"):
 
         def do_GET(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
-            logs = read_logs(log_path)
+            logs, fcount, tbytes = read_logs(target)
             if parsed.path == "/":
-                body = render_html(logs, lang=lang).encode("utf-8")
+                body = render_html(
+                    logs, lang=lang, file_count=fcount, total_bytes=tbytes, retention_days=retention_days
+                ).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
@@ -258,7 +353,16 @@ def make_handler(log_path: Path, lang: str = "en"):
                 self.wfile.write(body)
                 return
             if parsed.path == "/api/logs":
-                self._send_json(200, {"log_file": str(log_path), "total": len(logs), "logs": logs})
+                self._send_json(
+                    200,
+                    {
+                        "log_target": str(target),
+                        "file_count": fcount,
+                        "total_bytes": tbytes,
+                        "total": len(logs),
+                        "logs": logs,
+                    },
+                )
                 return
             self._send_json(404, {"error": "not found"})
 
@@ -266,13 +370,19 @@ def make_handler(log_path: Path, lang: str = "en"):
             parsed = urllib.parse.urlparse(self.path)
             body = self._read_json()
             if parsed.path == "/api/delete":
-                idx_set = {int(i) for i in (body.get("indices") or [])}
-                removed = delete_log_indices(log_path, idx_set)
+                keys = [str(k) for k in (body.get("keys") or body.get("indices") or [])]
+                removed = delete_log_keys(target, keys)
                 self._send_json(200, {"removed": removed})
                 return
+            if parsed.path == "/api/purge-old":
+                days = max(1, int(body.get("days", retention_days)))
+                log_dir = target.parent if target.is_file() else target
+                res = purge_old_logs(log_dir=log_dir, retention_days=days)
+                self._send_json(200, res)
+                return
             if parsed.path == "/api/clear":
-                if log_path.is_file():
-                    log_path.write_text("", encoding="utf-8")
+                for fpath in _list_log_files(target):
+                    fpath.write_text("", encoding="utf-8")
                 self._send_json(200, {"cleared": True})
                 return
             self._send_json(404, {"error": "not found"})
@@ -282,7 +392,9 @@ def make_handler(log_path: Path, lang: str = "en"):
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="AI-KIT Observability Logs Web UI.")
-    parser.add_argument("--log-file", default="", help="Override NDJSON log file (default: ~/.ai-kit-logs/ai-kit.jsonl)")
+    parser.add_argument("--log-file", default="", help="Override NDJSON log file")
+    parser.add_argument("--log-dir", default="", help="Override NDJSON log directory (default: ~/.ai-kit-logs)")
+    parser.add_argument("--purge-days", type=int, default=-1, help="Purge daily log files older than N days and exit")
     parser.add_argument("--port", type=int, default=0, help="HTTP port (0 = auto-select)")
     parser.add_argument("--no-browser", action="store_true", help="Do not open browser automatically")
     parser.add_argument("--export-html", default="", help="Export static HTML snapshot and exit")
@@ -290,21 +402,31 @@ def main() -> int:
     args = parser.parse_args()
 
     lang = detect_lang(args.lang)
-    log_path = Path(args.log_file).expanduser().resolve() if args.log_file.strip() else default_log_file()
+    target = _resolve_target(args.log_file, args.log_dir)
+    retention_days = get_retention_days()
+
+    if args.purge_days >= 0:
+        log_dir = target.parent if target.is_file() else target
+        res = purge_old_logs(log_dir=log_dir, retention_days=args.purge_days)
+        print(json.dumps({"action": "purge_old", **res}))
+        return 0
 
     if args.export_html:
         out_path = Path(args.export_html).expanduser().resolve()
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        logs = read_logs(log_path)
-        out_path.write_text(render_html(logs, lang=lang), encoding="utf-8")
+        logs, fcount, tbytes = read_logs(target)
+        out_path.write_text(
+            render_html(logs, lang=lang, file_count=fcount, total_bytes=tbytes, retention_days=retention_days),
+            encoding="utf-8",
+        )
         print(json.dumps({"action": "export_html", "path": str(out_path), "count": len(logs)}))
         return 0
 
-    handler = make_handler(log_path, lang=lang)
+    handler = make_handler(target, lang=lang, retention_days=retention_days)
     with http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler) as httpd:
         port = httpd.server_address[1]
         url = f"http://127.0.0.1:{port}/"
-        print(json.dumps({"action": "serve", "url": url, "log_file": str(log_path)}))
+        print(json.dumps({"action": "serve", "url": url, "log_target": str(target), "retention_days": retention_days}))
         if not args.no_browser and not os.environ.get("CI"):
             webbrowser.open(url)
         try:

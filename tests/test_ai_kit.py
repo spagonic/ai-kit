@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import datetime as dt
+import http.server
 import json
 import os
 import re
@@ -658,6 +660,104 @@ class AIKitEnterpriseTests(unittest.TestCase):
             (b2.docs_root / "README.md").write_text("# Team Memory v1-dev2\n", encoding="utf-8")
             res_push = b2.commit_and_push(["README.md"], "dev2 conflicting edit")
             self.assertTrue(res_push.startswith("conflict_branch:"), res_push)
+
+    def test_09_daily_log_rotation_hooks_policy_sync_and_installers(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ai-kit-t9-") as tmp:
+            tmp_path = Path(tmp)
+
+            # 1. Daily log files + size rotation + configurable 7-day purge
+            sys.path.insert(0, str(ROOT / "scripts"))
+            import ai_kit_log  # noqa: WPS433
+            import observability_web  # noqa: WPS433
+
+            log_dir = tmp_path / "logs"
+            log_dir.mkdir()
+            today = dt.datetime.now(dt.timezone.utc)
+            old_day = (today - dt.timedelta(days=10)).strftime("%Y-%m-%d")
+            recent_day = (today - dt.timedelta(days=2)).strftime("%Y-%m-%d")
+            today_day = today.strftime("%Y-%m-%d")
+
+            (log_dir / f"ai-kit-{old_day}.jsonl").write_text('{"script":"old.py","status":"ok"}\n', encoding="utf-8")
+            (log_dir / f"ai-kit-{recent_day}.jsonl").write_text('{"script":"recent.py","status":"ok"}\n', encoding="utf-8")
+            big_today = log_dir / f"ai-kit-{today_day}.jsonl"
+            big_today.write_text('{"script":"big.py","status":"ok"}\n' * 10, encoding="utf-8")
+
+            # Intra-day size rotation
+            ai_kit_log._rotate_if_oversized(big_today, max_bytes=50)
+            self.assertFalse(big_today.exists())
+            self.assertTrue((log_dir / f"ai-kit-{today_day}.1.jsonl").is_file())
+
+            # Multi-file read + key delete in observability_web
+            entries, fcount, tbytes = observability_web.read_logs(log_dir)
+            self.assertGreaterEqual(fcount, 3)
+            self.assertGreater(tbytes, 0)
+            self.assertTrue(any(e.get("script") == "recent.py" for e in entries))
+
+            # Configurable 7-day purge removes old_day but keeps recent_day & today
+            purge_res = ai_kit_log.purge_old_logs(log_dir=log_dir, retention_days=7, now=today)
+            self.assertIn(f"ai-kit-{old_day}.jsonl", purge_res["deleted_files"])
+            self.assertFalse((log_dir / f"ai-kit-{old_day}.jsonl").exists())
+            self.assertTrue((log_dir / f"ai-kit-{recent_day}.jsonl").is_file())
+            self.assertTrue((log_dir / f"ai-kit-{today_day}.1.jsonl").is_file())
+
+            # 2. Git hooks install / status / uninstall preserving existing hook content
+            proj = tmp_path / "hook-repo"
+            proj.mkdir()
+            subprocess.run(["git", "init", str(proj)], check=True, capture_output=True)
+            existing_pc = proj / ".git" / "hooks" / "pre-commit"
+            existing_pc.parent.mkdir(parents=True, exist_ok=True)
+            existing_pc.write_text("#!/usr/bin/env sh\necho custom-hook\n", encoding="utf-8")
+
+            sys.path.insert(0, str(ROOT / "ai-kit" / "scripts"))
+            import hooks_mgr  # noqa: WPS433
+
+            inst = hooks_mgr.install_hooks(proj)
+            self.assertTrue(inst["ok"])
+            self.assertEqual(inst["pre_commit"], "updated")
+            self.assertIn("custom-hook", existing_pc.read_text(encoding="utf-8"))
+            self.assertIn(hooks_mgr.START_MARK, existing_pc.read_text(encoding="utf-8"))
+
+            st = hooks_mgr.status_hooks(proj)
+            self.assertTrue(st["pre_commit_installed"])
+            self.assertTrue(st["pre_push_installed"])
+
+            uninst = hooks_mgr.uninstall_hooks(proj)
+            self.assertEqual(uninst["pre_commit"], "removed_block")
+            self.assertIn("custom-hook", existing_pc.read_text(encoding="utf-8"))
+            self.assertNotIn(hooks_mgr.START_MARK, existing_pc.read_text(encoding="utf-8"))
+
+            # 3. Org policy sync (HTTPS-only validation + local test server sync)
+            import self_update  # noqa: WPS433
+
+            bad_sync = self_update.sync_org_policy(proj, policy_url="http://evil.example.com/policy.json")
+            self.assertFalse(bad_sync["synced"])
+
+            policy_payload = json.dumps({"require_backup": True, "block_secrets": True, "required_docs": ["README.md"]}).encode("utf-8")
+
+            class PolHandler(http.server.BaseHTTPRequestHandler):
+                def log_message(self, format: str, *args: object) -> None:
+                    return
+                def do_GET(self) -> None:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(policy_payload)))
+                    self.end_headers()
+                    self.wfile.write(policy_payload)
+
+            pol_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), PolHandler)
+            threading.Thread(target=pol_srv.serve_forever, daemon=True).start()
+            try:
+                port = pol_srv.server_address[1]
+                ok_sync = self_update.sync_org_policy(proj, policy_url=f"http://127.0.0.1:{port}/ai-kit.policy.json")
+                self.assertTrue(ok_sync["synced"])
+                self.assertTrue((proj / "ai-kit.policy.json").is_file())
+            finally:
+                pol_srv.shutdown()
+                pol_srv.server_close()
+
+            # 4. 1-line installers present
+            self.assertTrue((ROOT / "install.sh").is_file())
+            self.assertTrue((ROOT / "install.ps1").is_file())
 
 
 if __name__ == "__main__":

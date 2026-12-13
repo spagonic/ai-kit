@@ -20,6 +20,18 @@ Guida passo-passo e storyboard completo: [docs/tutorials/enterprise-demo.md](doc
 
 > **Prerequisiti**: Python 3.10+ e Git nel `PATH` (nessuna dipendenza esterna: tutto usa la stdlib Python).
 
+### Installazione rapida 1-riga
+- **Linux / macOS**:
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/spagonic/ai-kit/main/install.sh | sh
+  ```
+- **Windows (PowerShell)**:
+  ```powershell
+  irm https://raw.githubusercontent.com/spagonic/ai-kit/main/install.ps1 | iex
+  ```
+
+### Installazione manuale
+
 1. **Scarica AI-KIT ed entra nella cartella**: clona questo repository oppure estrai `dist/ai-kit.zip`:
    - **Da Git (PowerShell / Bash)**:
      ```bash
