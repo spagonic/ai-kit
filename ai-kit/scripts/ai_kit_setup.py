@@ -13,9 +13,11 @@ complete parameters without duplicating sections or losing data.
 from __future__ import annotations
 
 import argparse
+import ctypes
 import datetime as dt
 import hashlib
 import json
+import locale
 import os
 import re
 import shlex
@@ -27,7 +29,7 @@ from typing import Any
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 RESOURCES = SKILL_ROOT / "resources"
-AI_KIT_VERSION = "1.0.1"
+AI_KIT_VERSION = "1.0.2"
 AI_KIT_CONFIG_FILE = ".ai-kit.json"
 AI_KIT_START = "<!-- AI-KIT:START -->"
 AI_KIT_END = "<!-- AI-KIT:END -->"
@@ -82,6 +84,31 @@ def default_author(project: Path) -> str:
     if res.returncode == 0 and res.stdout.strip():
         return res.stdout.strip()
     return os.environ.get("USERNAME") or os.environ.get("USER") or "team-member"
+
+
+def detect_lang(override: str = "auto") -> str:
+    if override in ("en", "it"):
+        return override
+    env_lang = os.environ.get("AI_KIT_LANG", "").strip().lower()
+    if env_lang.startswith("it"):
+        return "it"
+    if env_lang.startswith("en"):
+        return "en"
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        if os.environ.get(var, "").lower().startswith("it"):
+            return "it"
+    if os.name == "nt":
+        try:
+            if (ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF) == 0x10:
+                return "it"
+        except Exception:
+            pass
+    try:
+        if (locale.getlocale()[0] or "").lower().startswith("it"):
+            return "it"
+    except Exception:
+        pass
+    return "en"
 
 
 def resolve_python_cmd() -> str:
@@ -507,7 +534,7 @@ def install_backup_script(project: Path, dry_run: bool = False) -> str | None:
     if not dry_run:
         dest_dir.mkdir(exist_ok=True)
         shutil.copy2(src, dest)
-        for extra in ("backup_web.py", "secret_guard.py"):
+        for extra in ("backup_web.py", "secret_guard.py", "ai_kit_log.py", "observability_web.py"):
             ex_src = RESOURCES / extra
             if ex_src.exists():
                 shutil.copy2(ex_src, dest_dir / extra)
@@ -555,7 +582,82 @@ def patch_gitignore(project: Path, dry_run: bool = False) -> None:
 
 
 def render_ai_kit_block(cfg: dict[str, Any]) -> str:
+    lang = detect_lang(str(cfg.get("language", "auto")))
     parts: list[str] = [AI_KIT_START]
+
+    if lang == "en":
+        parts.append("## AI-KIT Operational Directives (Mandatory)")
+        parts.append("")
+        parts.append("- **Always fix verified issues**: when you find verified bugs, inconsistencies, duplicates, stale references, or technical gaps, fix them directly instead of only reporting them (ask confirmation only for destructive/irreversible actions or read-only analysis requests).")
+        parts.append("- **External backup before edits (outside Git)**: before modifying project files, run `python scripts/backup.py --reason \"<reason>\"` (stored in `~/.ai-kit-backups/<project>/` if `global` or `.ai-kit-backup/` if `local` in `.ai-kit.json`; Web UI search/purge: `python scripts/backup_web.py`).")
+        parts.append("- **Never use inline scripts — Engineered scripts in `tmp/`**: do not run inline scripts (`python -c`, complex one-liners). Put temporary scripts in `tmp/` (gitignored), parameterized and documented (`--help` / `Get-Help`).")
+        parts.append("- **Never commit/push/release/bump without explicit authorization**: run `git commit`, `git push`, `gh release`, or version bumps only when explicitly requested by the user after full cross-OS verification.")
+        parts.append("- **Observability & Structured Logging (Mandatory)**: every existing and new script in `scripts/` MUST use `scripts/ai_kit_log.py` (`run_logged`) to emit uniform NDJSON logs (`~/.ai-kit-logs/ai-kit.jsonl`, Datadog/Vector-ready); inspect/purge via `ai-kit observability`.")
+        parts.append("- **Secure by Design (Mandatory)**: all existing and new code and documentation MUST follow *Secure by Design* principles (least privilege, input/path-traversal validation, zero hardcoded secrets/PII via `secret_guard.py`, no `shell=True`, `127.0.0.1` binding for local Web UIs, atomic writes).")
+        parts.append("- **Unified command `/ai-kit <command>`**: when the user writes `/ai-kit <command>` in chat (`help`, `prereqs`, `local-doc`, `shared-doc`, `version`, `update`, `backup`, `observability`, `setup`, `doctor`, `ci-check`, `secret-scan`, `digest`, `ltm`, `mcp-probe`), run `python3 ~/.agents/skills/ai-kit/scripts/ai_kit.py <command>` (Windows: `$env:USERPROFILE\\.agents\\skills\\ai-kit\\scripts\\ai_kit.py`).")
+        parts.append("")
+        parts.append("")
+
+        if cfg.get("enable_ltm", True) or cfg.get("enable_enterprise_docs", True):
+            parts.append("## LTM Memory & Team Documentation (Mandatory Driver)")
+            parts.append("")
+            if cfg.get("enable_ltm", True):
+                parts.append("- **Personal local memory**: `ltm/` (CLI `python ltm/bin/ltm.py`, Web UI `python ltm/bin/ltm_web.py`, see `docs/ltm-operations.md`).")
+            if cfg.get("enable_enterprise_docs", True):
+                parts.append("- **Shared team docs**: `docs/` with fixed structured schema (see `docs/README.md`).")
+            if cfg.get("enable_team_mcp", False):
+                parts.append(f"- **Live Git sharing (MCP)**: `team-memory` on branch `{cfg.get('team_memory_branch', 'main')}`.")
+            parts.append("")
+            parts.append("### Session Start Workflow (\"SESSION START\" / \"INIZIO SESSIONE\")")
+            parts.append("When the user says `\"SESSION START\"` or `\"INIZIO SESSIONE\"`, run directly:")
+            init_idx = 1
+            parts.append(f"{init_idx}. Check AI-KIT version (12h TTL): `python3 ~/.agents/skills/ai-kit/scripts/self_update.py --check --project . --ttl-hours 12` (Windows PowerShell: `$env:USERPROFILE\\.agents\\skills\\ai-kit\\scripts\\self_update.py`); if `update_available` or `workspace_outdated`, inform the user and offer update.")
+            init_idx += 1
+            if cfg.get("enable_ltm", True):
+                parts.append(f"{init_idx}. Read `ltm/runtime/last-recall.md` and `ltm/runtime/active-context.json`, or run `python ltm/bin/ltm.py files --limit 10` / `sessions --limit 5` / `health`.")
+                init_idx += 1
+            if cfg.get("enable_enterprise_docs", True):
+                parts.append(f"{init_idx}. Read `docs/README.md` and relevant `docs/` files.")
+                init_idx += 1
+            if cfg.get("enable_team_mcp", False):
+                parts.append(f"{init_idx}. Call `team_recall` on `team-memory-mcp` to read live team decisions, lessons, and handoffs.")
+                init_idx += 1
+            caveman_note = f" **Mandatory output in caveman `{cfg.get('caveman_level', 'full')}` (no prose).**" if cfg.get("enable_caveman", True) else ""
+            parts.append(f"{init_idx}. Activate operational directives (`always fix`, `scripts/backup.py`, `tmp/` scripts, Caveman Mode) and summarize active context, open threads, and next steps.{caveman_note}")
+            parts.append("")
+            parts.append("### Session End Workflow (\"SESSION END\" / \"FINE SESSIONE\")")
+            parts.append("When the user says `\"SESSION END\"` or `\"FINE SESSIONE\"`, run directly:")
+            parts.append("1. Read relevant `docs/` files (`docs/README.md`, `docs/decisions.md`, `docs/lessons.md`, `docs/architecture.md`, `docs/runbook.md`).")
+            parts.append("2. Update `docs/` strictly using existing templates (no scattered files) and remove duplicates/obsolete info.")
+            step_idx = 3
+            if cfg.get("enable_team_mcp", False):
+                parts.append(f"{step_idx}. Publish live to Git via `team-memory-mcp` (`team_record_decision`, `team_record_lesson`, `team_publish_handoff`).")
+                step_idx += 1
+            if cfg.get("enable_ltm", True):
+                parts.append(f"{step_idx}. Save local checkpoint (`ltm.py checkpoint`) and regenerate runtime (`ltm.py regenerate`).")
+                step_idx += 1
+            parts.append(f"{step_idx}. Review `tmp/` scripts: promote useful ones to `scripts/` with docs, otherwise remove them.")
+            step_idx += 1
+            parts.append(f"{step_idx}. Check backups older than 7 days (`python scripts/backup.py --check-old --retention-days 7`) and **always ask the user** whether to `--prune` or keep them.")
+
+        if cfg.get("enable_caveman", True):
+            level = cfg.get("caveman_level", "full")
+            level_rules_en = {
+                "lite": "No filler/hedging. Keep articles + short, crisp sentences.",
+                "full": "Drop articles, filler, pleasantries, hedging. Fragments OK, short synonyms. NO prose.",
+                "ultra": "MAX COMPRESSION: abbreviations (`DB/auth/cfg/fn/impl/req/res`), zero conjunctions, causal arrows (`X -> Y`), 1 word if enough.",
+            }
+            parts.append("")
+            parts.append(f"## Token Efficiency & Caveman Mode (ALWAYS ACTIVE — level `{level}`)")
+            parts.append("")
+            parts.append(f"EVERY response (including `SESSION START` / `SESSION END`) MUST start with `🦴` and be ultra-concise in caveman **{level}**:")
+            parts.append("- **Mandatory prefix (`🦴`)**: start EVERY reply with `🦴` to confirm Caveman active.")
+            parts.append(f"- **Style `{level}`**: {level_rules_en.get(level, level_rules_en['full'])}")
+            parts.append("- **Keep exact**: technical terms, paths, symbols, errors, code blocks. Normal format for code/commits/PRs.")
+            parts.append("- **Deactivate**: only on explicit request (`\"stop caveman\"` / `\"normal mode\"`).")
+
+        parts.append(AI_KIT_END)
+        return "\n".join(parts) + "\n"
 
     parts.append("## Direttive operative AI-KIT (Obbligatorie)")
     parts.append("")
@@ -563,7 +665,9 @@ def render_ai_kit_block(cfg: dict[str, Any]) -> str:
     parts.append("- **Backup automatico prima di ogni modifica (fuori Git)**: prima di qualsiasi modifica ai file di progetto, esegui `python scripts/backup.py --reason \"<motivo>\"` (salva in `~/.ai-kit-backups/<progetto>/` se `global` o `.ai-kit-backup/` se `local` in `.ai-kit.json`; Web UI ricerca/purge: `python scripts/backup_web.py`).")
     parts.append("- **Mai scripting inline — Script ingegnerizzati in `tmp/`**: non eseguire script inline (`python -c`, one-liner complessi). Crea sempre script temporanei in `tmp/` (gitignored) ingegnerizzati, parametrici, riutilizzabili e con documentazione automatica (`--help` / `Get-Help`, docstring/`.SYNOPSIS`).")
     parts.append("- **Mai commit/push/release/bump senza autorizzazione esplicita**: esegui `git commit`, `git push`, `gh release` o bump versione solo quando richiesto dall'utente, dopo verifica completa (edge case cross-OS, path, shell e test suite).")
-    parts.append("- **Comando unico `/ai-kit <comando>`**: se l'utente scrive `/ai-kit <comando>` in chat (`help`, `prereqs`, `local-doc`, `shared-doc`, `version`, `update`, `backup`, `setup`, `doctor`, `ci-check`, `secret-scan`, `digest`, `ltm`, `mcp-probe`), esegui `python ~/.agents/skills/ai-kit/scripts/ai_kit.py <comando>` (Windows: `$env:USERPROFILE\\.agents\\skills\\ai-kit\\scripts\\ai_kit.py`).")
+    parts.append("- **Observability & Logging Strutturato (Obbligatorio)**: ogni script esistente e nuovo in `scripts/` DEVE usare `scripts/ai_kit_log.py` (`run_logged`) per emettere log NDJSON uniformi (`~/.ai-kit-logs/ai-kit.jsonl`, compatibili Datadog/Vector); ispezione/ricerca/purge via `ai-kit observability`.")
+    parts.append("- **Secure by Design (Obbligatorio)**: tutto il codice e la documentazione (esistenti e nuovi) DEVONO seguire i principi *Secure by Design* (least privilege, validazione input/path traversal, zero segreti/PII via `secret_guard.py`, nessuna chiamata `shell=True`, binding solo `127.0.0.1` per Web UI locali, scritture atomiche).")
+    parts.append("- **Comando unico `/ai-kit <comando>`**: se l'utente scrive `/ai-kit <comando>` in chat (`help`, `prereqs`, `local-doc`, `shared-doc`, `version`, `update`, `backup`, `observability`, `setup`, `doctor`, `ci-check`, `secret-scan`, `digest`, `ltm`, `mcp-probe`), esegui `python ~/.agents/skills/ai-kit/scripts/ai_kit.py <comando>` (Windows: `$env:USERPROFILE\\.agents\\skills\\ai-kit\\scripts\\ai_kit.py`).")
     parts.append("")
     parts.append("")
 
@@ -577,8 +681,8 @@ def render_ai_kit_block(cfg: dict[str, Any]) -> str:
         if cfg.get("enable_team_mcp", False):
             parts.append(f"- **Condivisione live Git (MCP)**: `team-memory` su branch `{cfg.get('team_memory_branch', 'main')}`.")
         parts.append("")
-        parts.append("### Workflow di inizio sessione (\"INIZIO SESSIONE\")")
-        parts.append("Quando l'utente dice `\"INIZIO SESSIONE\"`, esegui direttamente:")
+        parts.append("### Workflow di inizio sessione (\"SESSION START\" / \"INIZIO SESSIONE\")")
+        parts.append("Quando l'utente dice `\"SESSION START\"` o `\"INIZIO SESSIONE\"`, esegui direttamente:")
         init_idx = 1
         parts.append(f"{init_idx}. Check versione AI-KIT (TTL 12h): `python ~/.agents/skills/ai-kit/scripts/self_update.py --check --project . --ttl-hours 12` (su Windows PowerShell `$env:USERPROFILE\\.agents\\skills\\ai-kit\\scripts\\self_update.py`); se `update_available` o `workspace_outdated`, informa l'utente e proponi update (wizard `-i` se `requires_wizard=true`, scelta tra tutti i workspace o singolo progetto).")
         init_idx += 1
@@ -600,8 +704,8 @@ def render_ai_kit_block(cfg: dict[str, Any]) -> str:
             f"{init_idx}. Attiva direttive operative (`correggi sempre`, backup `scripts/backup.py`, mai scripting inline/`tmp/`, Caveman Mode) e riassumi contesto, thread aperti e prossimi passi.{caveman_note}"
         )
         parts.append("")
-        parts.append("### Workflow di fine sessione (\"FINE SESSIONE\")")
-        parts.append("Quando l'utente dice `\"FINE SESSIONE\"`, esegui direttamente:")
+        parts.append("### Workflow di fine sessione (\"SESSION END\" / \"FINE SESSIONE\")")
+        parts.append("Quando l'utente dice `\"SESSION END\"` o `\"FINE SESSIONE\"`, esegui direttamente:")
         parts.append("1. Leggi i file pertinenti in `docs/` (`docs/README.md`, `docs/decisions.md`, `docs/lessons.md`, `docs/architecture.md`, `docs/runbook.md`).")
         parts.append("2. Aggiorna `docs/` rispettando **esclusivamente** i template esistenti (senza file sparsi) e rimuovi duplicati/obsoleti.")
         step_idx = 3
@@ -667,8 +771,30 @@ def write_cross_harness_instructions(project: Path, cfg: dict[str, Any], dry_run
             text = re.split(r"\n## Memoria LTM & ", text, maxsplit=1)[0].rstrip() + "\n\n" + ai_kit_block
         agents_path.write_text(text, encoding="utf-8")
     else:
+        lang = detect_lang(str(cfg.get("language", "auto")))
         docs_list = "\n".join(f"- `{d}`" for d in doc_files) if doc_files else "- `docs/ltm-operations.md`"
-        content = f"""# AGENTS.md — {cfg.get('project_name', project.name)} (AI-KIT Harness-Independent)
+        if lang == "en":
+            content = f"""# AGENTS.md — {cfg.get('project_name', project.name)} (AI-KIT Harness-Independent)
+
+Shared instructions for any AI coding agent/harness ({', '.join(cfg.get('harnesses', []))}).
+
+## Operational Rules
+
+1. **Always fix verified issues**: when you find verified bugs, inconsistencies, duplicates, stale references, or technical gaps, fix them directly instead of only reporting them (ask confirmation only for destructive or irreversible actions).
+2. **Read-only analysis**: if the user asks only to analyze/verify without modifications, remain strictly read-only.
+3. **Automatic backup before edits (outside Git)**: before modifying project files, run `python scripts/backup.py --reason "<reason>"`.
+4. **Never use inline scripts — Engineered scripts in `tmp/`**: always create temporary scripts in `tmp/` (parameterized, reusable, with `--help`/`Get-Help`) and promote useful ones to `scripts/` at session end.
+5. **Consult `docs/` before acting**: read relevant project documentation before modifying code or configurations.
+6. **Update `docs/` after discoveries**: keep project documentation aligned using the structured templates.
+7. **Never infer**: report only verified facts; explicitly label any hypothesis as inferred.
+
+{ai_kit_block}
+## Project Documentation
+
+{docs_list}
+"""
+        else:
+            content = f"""# AGENTS.md — {cfg.get('project_name', project.name)} (AI-KIT Harness-Independent)
 
 Istruzioni condivise per qualsiasi AI coding agent/harness ({', '.join(cfg.get('harnesses', []))}).
 
@@ -971,7 +1097,17 @@ def main() -> int:
 
 if __name__ == "__main__":
     try:
-        raise SystemExit(main())
+        if str(RESOURCES) not in sys.path:
+            sys.path.insert(0, str(RESOURCES))
+        from ai_kit_log import run_logged  # noqa: WPS433
+
+        raise SystemExit(run_logged("ai_kit_setup.py", main))
+    except ImportError:
+        try:
+            raise SystemExit(main())
+        except (KeyboardInterrupt, EOFError):
+            print("\n[OK] Setup cancelled.")
+            raise SystemExit(130)
     except (KeyboardInterrupt, EOFError):
         print("\n[OK] Setup cancelled.")
         raise SystemExit(130)

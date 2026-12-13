@@ -363,7 +363,7 @@ class AIKitEnterpriseTests(unittest.TestCase):
             capture_output=True, text=True, check=True,
         )
         cmds = {c["name"] for c in json.loads(help_res.stdout)["commands"]}
-        for expected in ("help", "prereqs", "local-doc", "shared-doc", "version", "update", "backup", "setup", "doctor", "ci-check", "secret-scan", "digest", "ltm", "mcp-probe", "install-cli"):
+        for expected in ("help", "prereqs", "local-doc", "shared-doc", "version", "update", "backup", "observability", "setup", "doctor", "ci-check", "secret-scan", "digest", "ltm", "mcp-probe", "install-cli"):
             self.assertIn(expected, cmds)
 
         with tempfile.TemporaryDirectory(prefix="aikit-cli-") as cli_tmp:
@@ -526,12 +526,78 @@ class AIKitEnterpriseTests(unittest.TestCase):
             self.assertNotIn("inspectBackup('", bk_txt)
             self.assertIn('"lang": "en"', bk_txt)
 
-            # Verify AI-KIT repository itself passes strict + secret_guard scan (no doc false positives)
+            # Verify English AGENTS.md generation + strict check_install pass
+            en_proj = tmp_path / "en-app"
+            en_proj.mkdir()
+            subprocess.run(
+                [sys.executable, str(ai_kit_py), "--project", str(en_proj), "setup", "--yes", "--lang", "en"],
+                capture_output=True, text=True, check=True,
+            )
+            en_agents = (en_proj / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertIn("SESSION START", en_agents)
+            self.assertIn("Always fix verified issues", en_agents)
+            self.assertIn("Secure by Design", en_agents)
+            en_chk = subprocess.run(
+                [sys.executable, str(ROOT / "ai-kit" / "scripts" / "check_install.py"), "--skills-root", str(ROOT), "--project", str(en_proj), "--strict"],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(en_chk.returncode, 0, en_chk.stdout + en_chk.stderr)
+
+            # Verify AI-KIT repository itself passes strict + secret_guard scan (no doc false positives) & storage_telemetry
             self_chk = subprocess.run(
-                [sys.executable, str(ROOT / "ai-kit" / "scripts" / "check_install.py"), "--skills-root", str(ROOT), "--project", str(ROOT), "--strict", "--scan-secrets"],
+                [sys.executable, str(ROOT / "ai-kit" / "scripts" / "check_install.py"), "--skills-root", str(ROOT), "--project", str(ROOT), "--strict", "--scan-secrets", "--json"],
                 capture_output=True, text=True, check=False,
             )
             self.assertEqual(self_chk.returncode, 0, self_chk.stdout + self_chk.stderr)
+            self_data = json.loads(self_chk.stdout)
+            tel = next(c for c in self_data["checks"] if c["name"] == "storage_telemetry")
+            self.assertIn("total_bytes", tel["metrics"])
+
+            # Verify structured NDJSON logging (redaction) & observability_web HTTP API
+            log_file = tmp_path / "obs.jsonl"
+            env_log = {**os.environ, "AI_KIT_LOG_FILE": str(log_file)}
+            subprocess.run(
+                [sys.executable, str(ai_kit_py), "secret-scan", "--token-dummy", "ghp_1234567890abcdefghij1234567890abcd"],
+                capture_output=True, text=True, env=env_log, check=False,
+            )
+            self.assertTrue(log_file.is_file())
+            log_txt = log_file.read_text(encoding="utf-8")
+            self.assertNotIn("ghp_1234567890", log_txt)
+            log_recs = [json.loads(ln) for ln in log_txt.splitlines() if ln.strip()]
+            self.assertTrue({"secret_guard.py", "ai_kit.py"}.issubset({r["script"] for r in log_recs}))
+            self.assertIn("duration_ms", log_recs[0])
+
+            obs_html = tmp_path / "obs.html"
+            subprocess.run(
+                [sys.executable, str(ai_kit_py), "--project", str(proj), "observability", "--export-html", str(obs_html)],
+                capture_output=True, text=True, env=env_log, check=True,
+            )
+            self.assertIn("AI-KIT Observability", obs_html.read_text(encoding="utf-8"))
+
+            from http.server import ThreadingHTTPServer
+            if str(ROOT / "scripts") not in sys.path:
+                sys.path.insert(0, str(ROOT / "scripts"))
+            import observability_web  # noqa: WPS433
+            obs_srv = ThreadingHTTPServer(("127.0.0.1", 0), observability_web.make_handler(log_file, lang="en"))
+            obs_port = obs_srv.server_address[1]
+            ot = threading.Thread(target=obs_srv.serve_forever, daemon=True)
+            ot.start()
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{obs_port}/api/logs", timeout=5) as r:
+                    logs_data = json.loads(r.read().decode("utf-8"))
+                self.assertGreaterEqual(logs_data["total"], 1)
+                del_req = urllib.request.Request(
+                    f"http://127.0.0.1:{obs_port}/api/delete",
+                    data=json.dumps({"indices": [0]}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(del_req, timeout=5) as r:
+                    del_res = json.loads(r.read().decode("utf-8"))
+                self.assertEqual(del_res["removed"], 1)
+            finally:
+                obs_srv.shutdown()
+                obs_srv.server_close()
 
             # 3. backup_web live HTTP server: list, inspect, traversal 403, purge
             sys.path.insert(0, str(ROOT / "scripts"))

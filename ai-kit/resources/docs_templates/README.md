@@ -1,23 +1,23 @@
 # Project Documentation Index
 
-Documentazione di progetto strutturata secondo lo standard **AI-KIT**.
-Tutti gli AI coding agent e i membri del team devono rispettare gli schemi definiti in questi file.
+Project documentation structured according to the **AI-KIT** standard.
+All AI coding agents and team members must follow the schemas defined in these files.
 
-## Mappa della documentazione
+## Documentation Map
 
-| File | Scopo | Chi / Quando aggiorna |
+| File | Purpose | Updated When |
 |---|---|---|
-| [architecture.md](architecture.md) | Architettura, componenti, flussi dati, vincoli | A ogni modifica strutturale |
-| [decisions.md](decisions.md) | Architecture Decision Log (ADR) | Quando si sceglie tra alternative tecniche |
-| [lessons.md](lessons.md) | Errori scoperti, cause radice e workaround | Quando si risolve un bug non ovvio o blocco |
-| [runbook.md](runbook.md) | Build, setup locale, deploy, troubleshooting | Quando cambiano comandi, env o procedure |
-| [glossary.md](glossary.md) | Glossario di dominio e termini chiave | Quando si introducono nuovi concetti |
-| [security.md](security.md) | Sicurezza, gestione segreti, permessi, compliance | Quando cambiano auth, ruoli o policy |
-| [ltm-operations.md](ltm-operations.md) | Comandi CLI `ltm.py` e formato ledger JSONL | Gestito da AI-KIT |
-| [handoffs/](handoffs/README.md) | Passaggi di consegne per autore/task (`YYYY-MM-DD-<autore>-<topic>.md`) | A fine task/sessione (zero conflitti di merge) |
+| [architecture.md](architecture.md) | Architecture, components, data flows, constraints | On every structural change |
+| [decisions.md](decisions.md) | Architecture Decision Log (ADR) | When choosing between technical alternatives |
+| [lessons.md](lessons.md) | Discovered bugs, root causes, and workarounds | When resolving non-obvious bugs or blocks |
+| [runbook.md](runbook.md) | Build, local setup, deploy, troubleshooting | When commands, env, or procedures change |
+| [glossary.md](glossary.md) | Domain glossary and key terms | When introducing new domain concepts |
+| [security.md](security.md) | Security, secrets, permissions, compliance | When auth, roles, or policies change |
+| [ltm-operations.md](ltm-operations.md) | `ltm.py` CLI commands and JSONL ledger format | Managed by AI-KIT |
+| [handoffs/](handoffs/README.md) | Per-author/per-task handoffs (`YYYY-MM-DD-<author>-<topic>.md`) | At task/session end (zero merge conflicts) |
 
-## Regola d'oro per gli aggiornamenti
+## Golden Rule
 
-- **Non creare file sparsi** fuori da questa struttura (salvo `docs/specs/` per specifiche di feature).
-- **Usa i template esistenti** in ciascun file (`decisions.md`, `lessons.md`, `handoffs/`).
-- Se è attivo `team-memory-mcp`, usa i tool MCP (`team_record_decision`, `team_record_lesson`, `team_publish_handoff`) per condividere la conoscenza *live* sul repository Git del team.
+- **Do not create scattered files** outside this structure (except `docs/specs/` for feature specs).
+- **Use existing templates** in each file (`decisions.md`, `lessons.md`, `handoffs/`).
+- If `team-memory-mcp` is enabled, use MCP tools (`team_record_decision`, `team_record_lesson`, `team_publish_handoff`) to share knowledge *live* on the team Git repository.

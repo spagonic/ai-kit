@@ -1,25 +1,19 @@
-# Team Handoffs
+# Team Handoffs (Zero-Conflict)
 
-Cartella dedicata ai passaggi di consegne tra membri del team.
-Ogni handoff viene salvato in un file separato `YYYY-MM-DD-<autore>-<topic>.md` per **evitare conflitti di merge** su Git.
+To avoid merge conflicts when multiple developers or AI agents work in parallel, **do not edit a shared file** for handoffs: create a dedicated file per handoff:
 
-## Template handoff (`YYYY-MM-DD-<autore>-<topic>.md`)
+`docs/handoffs/YYYY-MM-DD-<author>-<short-topic>.md`
+
+## Template
 
 ```markdown
-# Handoff: <Titolo breve>
-- **Data**: YYYY-MM-DD
-- **Autore**: <nome/handle>
-- **Branch / PR**: <nome-branch o #PR>
-
-## Cosa è stato completato
-- ...
-
-## Decisioni / Riferimenti
-- ...
-
-## Problemi aperti / Rischi
-- ...
-
-## Prossimi passi consigliati
-1. ...
+# Handoff — <topic>
+- **Date**: YYYY-MM-DD
+- **Author**: <name>
+- **Status**: In Progress | Blocked | Ready for Review
+- **Summary**: What was done.
+- **Modified Files**:
+  - `path/to/file`
+- **Open Threads / Next Steps**:
+  1. ...
 ```

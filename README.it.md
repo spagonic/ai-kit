@@ -105,6 +105,7 @@ python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py" help
 | `/ai-kit shared-doc` | Apre Web UI documentazione condivisa su Git (`team_web.py`) |
 | `/ai-kit version` | Confronta versione global vs workspace e aggiorna (`self_update.py`) |
 | `/ai-kit backup` | Esegue backup (se `--reason`) e apre Web UI ricerca/purge (`backup_web.py`) |
+| `/ai-kit observability` | Apre Web UI Observability per ricerca/filtro/purge dei log NDJSON (`observability_web.py`) |
 | `/ai-kit setup` | Avvia wizard setup/migrazione (`--profile minimal\|standard\|enterprise`) |
 | `/ai-kit doctor` | Verifica completa skill, progetto, LTM, `.mcp.json` e selftest MCP |
 | `/ai-kit ci-check` | Gate CI/PR (`--strict --policy --scan-secrets`) |

@@ -1,25 +1,26 @@
 # Architecture Decision Log (ADR)
 
-Registro condiviso delle decisioni architetturali e tecniche.
-**Regola di aggiornamento**: non riscrivere decisioni passate; per cambiare una decisione, aggiungine una nuova con stato `Superseded by ADR-XXXX` su quella precedente.
+Record every relevant architectural decision here using sequential IDs (`ADR-001`, `ADR-002`, ...).
 
-## Indice
+## Index
 
-| ID | Data | Autore | Stato | Titolo |
+| ID | Date | Author | Status | Title |
 |---|---|---|---|---|
-| _ADR-0001_ | _YYYY-MM-DD_ | _autore_ | _Accepted_ | _Esempio: Scelta stack iniziale_ |
+| — | — | — | — | *(Add decisions below)* |
 
 ---
 
-## Template nuova decisione
+## Template (copy for each new ADR)
 
 ```markdown
-### ADR-NNNN: <Titolo breve>
-- **Data**: YYYY-MM-DD
-- **Autore**: <nome/handle>
-- **Stato**: Proposed | Accepted | Deprecated | Superseded by ADR-XXXX
-- **Contesto**: Quale problema o vincolo stiamo affrontando?
-- **Decisione**: Cosa abbiamo deciso di fare?
-- **Alternative scartate**: Quali altre opzioni sono state valutate e perché scartate?
-- **Conseguenze**: Impatti su codice, team, costi, manutenzione o rischi.
+## ADR-NNN — <Short Title>
+- **Date**: YYYY-MM-DD
+- **Author**: <name / agent>
+- **Status**: Proposed | Accepted | Superseded by ADR-XXX
+- **Context**: Why this decision is needed and what constraints apply.
+- **Options Considered**:
+  1. Option A (pros / cons)
+  2. Option B (pros / cons)
+- **Decision**: Chosen option and rationale.
+- **Consequences**: Impacts on code, operations, tests, or team.
 ```

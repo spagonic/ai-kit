@@ -1203,6 +1203,18 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        _p = Path(__file__).resolve()
+        for _cand in (_p.parent, _p.parent.parent.parent / "scripts"):
+            if (_cand / "ai_kit_log.py").is_file() and str(_cand) not in sys.path:
+                sys.path.insert(0, str(_cand))
+                break
+        from ai_kit_log import run_logged  # noqa: WPS433
+
+        sys.exit(run_logged("ltm.py", main))
+    except ImportError:
+        try:
+            main()
+        except KeyboardInterrupt:
+            sys.exit(130)
     except KeyboardInterrupt:
         sys.exit(130)

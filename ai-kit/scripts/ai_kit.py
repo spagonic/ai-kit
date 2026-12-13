@@ -37,6 +37,7 @@ COMMANDS_EN: list[tuple[str, str]] = [
     ("version", "Show global, workspace, and remote versions (read-only)"),
     ("update", "Apply updates to global skills and workspace(s) (--scan-dir, --projects, --wizard-mode)"),
     ("backup", "Create backup (if --reason) and launch Backup Search & Purge UI (backup_web.py)"),
+    ("observability", "Launch Observability Web UI to search/filter/purge JSONL logs (observability_web.py)"),
     ("setup", "Run project setup/migration wizard (ai_kit_setup.py)"),
     ("doctor", "Full health check for global skills, project, LTM & MCP (check_install.py)"),
     ("ci-check", "CI/PR gate: strict check + org policy (ai-kit.policy.json) + secret scan"),
@@ -55,6 +56,7 @@ COMMANDS_IT: list[tuple[str, str]] = [
     ("version", "Mostra versione globale, workspace e remota (sola lettura)"),
     ("update", "Applica aggiornamenti a skill globali e workspace (--scan-dir, --projects, --wizard-mode)"),
     ("backup", "Esegue backup (se --reason) e lancia Web UI backup ricerca/purge (backup_web.py)"),
+    ("observability", "Avvia Web UI Observability per ricerca/filtro/purge log JSONL (observability_web.py)"),
     ("setup", "Avvia wizard setup/migrazione progetto (ai_kit_setup.py)"),
     ("doctor", "Diagnostica completa skill globali, progetto, LTM e MCP (check_install.py)"),
     ("ci-check", "Gate CI/PR: verifica strict + org policy (ai-kit.policy.json) + secret scan"),
@@ -320,8 +322,9 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "setup":
         setup_py = SCRIPTS_DIR / "ai_kit_setup.py"
         has_dir_arg = any(Path(a).expanduser().is_dir() for a in rest if not a.startswith("-"))
+        lang_args = ["--lang", known.lang] if known.lang != "auto" else []
         target_args = rest if (has_dir_arg and not known.project) else [str(proj), *rest]
-        return _run([sys.executable, str(setup_py), *target_args], cwd=proj, lang=lang)
+        return _run([sys.executable, str(setup_py), *target_args, *lang_args], cwd=proj, lang=lang)
 
     if cmd in ("doctor", "check"):
         check_py = SCRIPTS_DIR / "check_install.py"
@@ -390,6 +393,13 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "install-cli":
         return install_cli(rest)
 
+    if cmd == "observability":
+        obs_web = proj / "scripts" / "observability_web.py"
+        if not obs_web.is_file():
+            obs_web = RESOURCES_DIR / "observability_web.py"
+        ow_args = list(rest) if "--lang" in rest else ["--lang", lang, *rest]
+        return _run([sys.executable, str(obs_web), *ow_args], cwd=proj, lang=lang)
+
     print(f"[ERR] Comando sconosciuto: {cmd}\n", file=sys.stderr)
     print_help()
     return 2
@@ -397,7 +407,17 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     try:
-        raise SystemExit(main())
+        if str(RESOURCES_DIR) not in sys.path:
+            sys.path.insert(0, str(RESOURCES_DIR))
+        from ai_kit_log import run_logged  # noqa: WPS433
+
+        raise SystemExit(run_logged("ai_kit.py", main))
+    except ImportError:
+        try:
+            raise SystemExit(main())
+        except KeyboardInterrupt:
+            print("\n[OK] Stopped (Ctrl+C).")
+            raise SystemExit(130)
     except KeyboardInterrupt:
         print("\n[OK] Stopped (Ctrl+C).")
         raise SystemExit(130)

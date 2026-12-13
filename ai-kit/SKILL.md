@@ -79,6 +79,7 @@ When the user types `/ai-kit <command>` in chat (or runs `ai_kit.py` from CLI), 
 - `/ai-kit version`: show global vs workspace vs remote versions (read-only)
 - `/ai-kit update`: apply updates to global skills and workspace(s) (`--scan-dir`, `--projects`, `--wizard-mode`)
 - `/ai-kit backup`: create backup (if `--reason` given) and launch Backup Web UI (`scripts/backup_web.py`)
+- `/ai-kit observability`: launch Observability Web UI to search/filter/delete structured JSONL logs (`scripts/observability_web.py`)
 - `/ai-kit setup`: run setup/migration wizard (`ai_kit_setup.py`)
 - `/ai-kit doctor`: full health check (`check_install.py --with-mcp --strict`)
 - `/ai-kit ci-check`: CI/PR gate (`check_install.py --strict --policy --scan-secrets`)

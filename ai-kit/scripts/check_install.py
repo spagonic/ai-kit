@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -177,14 +178,14 @@ def check_project(project: Path, skills_root: Path | None = None, strict: bool =
     agents = project / "AGENTS.md"
     if agents.is_file():
         text = agents.read_text(encoding="utf-8", errors="replace")
-        markers = [
-            "Correggi sempre i problemi rilevati",
-            "scripts/backup.py",
-            "Mai scripting inline",
-            "INIZIO SESSIONE",
-            "FINE SESSIONE",
+        marker_groups = [
+            ("Always fix verified issues", "Correggi sempre i problemi rilevati"),
+            ("scripts/backup.py",),
+            ("Never use inline", "Mai scripting inline"),
+            ("SESSION START", "INIZIO SESSIONE"),
+            ("SESSION END", "FINE SESSIONE"),
         ]
-        missing = [m for m in markers if m not in text]
+        missing = [grp[0] for grp in marker_groups if not any(m in text for m in grp)]
         results.append(
             check_item(
                 "project_AGENTS_md",
@@ -385,6 +386,62 @@ def check_policy_and_secrets(
     return results
 
 
+def _dir_bytes(path: Path) -> int:
+    if not path.exists():
+        return 0
+    if path.is_file():
+        return path.stat().st_size
+    total = 0
+    for f in path.rglob("*"):
+        if f.is_file():
+            try:
+                total += f.stat().st_size
+            except OSError:
+                pass
+    return total
+
+
+def _fmt_bytes(n: int) -> str:
+    val = float(n)
+    for unit in ("B", "KB", "MB", "GB"):
+        if val < 1024 or unit == "GB":
+            return f"{int(val)} B" if unit == "B" else f"{val:.1f} {unit}"
+        val /= 1024
+    return f"{n} B"
+
+
+def check_storage_telemetry(project: Path | None) -> dict[str, Any]:
+    global_bk = Path.home() / ".ai-kit-backups"
+    local_bk = (project / ".ai-kit-backup") if project else None
+    bk_bytes = _dir_bytes(global_bk) + (_dir_bytes(local_bk) if local_bk and local_bk.is_dir() else 0)
+    bk_snapshots = 0
+    if global_bk.is_dir():
+        for d in global_bk.iterdir():
+            if d.is_dir():
+                bk_snapshots += 1 if d.name.startswith("skills-") else sum(1 for s in d.iterdir() if s.is_dir())
+    if local_bk and local_bk.is_dir():
+        bk_snapshots += sum(1 for s in local_bk.iterdir() if s.is_dir())
+
+    env_log = os.environ.get("AI_KIT_LOG_FILE", "").strip()
+    log_root = Path(env_log).expanduser().resolve() if env_log else (Path.home() / ".ai-kit-logs")
+    logs_bytes = _dir_bytes(log_root)
+
+    ltm_dir = (project / "ltm") if project else None
+    ltm_bytes = _dir_bytes(ltm_dir) if (ltm_dir and ltm_dir.is_dir()) else 0
+
+    total = bk_bytes + logs_bytes + ltm_bytes
+    detail = f"backup={_fmt_bytes(bk_bytes)} ({bk_snapshots} snapshots), logs={_fmt_bytes(logs_bytes)}, ltm={_fmt_bytes(ltm_bytes)} | total={_fmt_bytes(total)}"
+    item = check_item("storage_telemetry", True, detail, required=False)
+    item["metrics"] = {
+        "backup_bytes": bk_bytes,
+        "backup_snapshots": bk_snapshots,
+        "logs_bytes": logs_bytes,
+        "ltm_bytes": ltm_bytes,
+        "total_bytes": total,
+    }
+    return item
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify AI-KIT installation and optional target project.")
     parser.add_argument("--skills-root", type=Path, help="Global skills directory (default: ~/.agents/skills)")
@@ -409,6 +466,7 @@ def main() -> int:
         checks.extend(check_project(proj_res, skills_root=skills_root, strict=args.strict))
         if args.policy or args.scan_secrets:
             checks.extend(check_policy_and_secrets(proj_res, skills_root, use_policy=args.policy, scan_secrets=args.scan_secrets))
+    checks.append(check_storage_telemetry(args.project.resolve() if args.project else None))
 
     failed_required = [c for c in checks if c["required"] and not c["ok"]]
     overall_ok = len(failed_required) == 0

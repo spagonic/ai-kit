@@ -214,6 +214,16 @@ def main() -> int:
 
 if __name__ == "__main__":
     try:
-        raise SystemExit(main())
+        res_dir = Path(__file__).resolve().parent.parent / "resources"
+        if str(res_dir) not in sys.path:
+            sys.path.insert(0, str(res_dir))
+        from ai_kit_log import run_logged  # noqa: WPS433
+
+        raise SystemExit(run_logged("prereq_check.py", main))
+    except ImportError:
+        try:
+            raise SystemExit(main())
+        except KeyboardInterrupt:
+            raise SystemExit(130)
     except KeyboardInterrupt:
         raise SystemExit(130)

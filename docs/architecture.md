@@ -1,24 +1,25 @@
-# Architettura — AI-KIT Enterprise Core
+# Architecture — AI-KIT Enterprise Core
 
-## Obiettivo
-Standardizzare qualsiasi repository aziendale affinché sia **harness-independent** (Antigravity, Claude Code, GitHub Copilot, Codex, Kiro, Cursor), con memoria personale persistente (`ltm/`), documentazione strutturata (`docs/`), backup automatici fuori Git (`scripts/backup.py`) e memoria condivisa di team su Git (`team-memory-mcp`).
+## Goal
+Standardize any repository so it is **harness-independent** (Antigravity, Claude Code, GitHub Copilot, Codex, Kiro, Cursor) and **cross-OS** (Windows, macOS, Linux), with persistent personal memory (`ltm/`), structured documentation (`docs/`), external backups (`scripts/backup.py`), observability (`scripts/ai_kit_log.py`), and live team sharing on Git (`team-memory-mcp`).
 
-## Componenti principali
-1. **Skill distribuibile (`ai-kit/`)**:
-   - `scripts/ai_kit.py`: dispatcher unificato `/ai-kit <comando>` (`install-cli` per comando globale terminale su Windows/macOS/Linux + auto-detect lingua `en`/`it`).
-   - `scripts/ai_kit_setup.py`: wizard idempotente e batch multi-repo (`--profile minimal|standard|enterprise`, `--backup-location global|local`, `--team-git-url`). Persiste `ai_kit_version` e `resource_hashes` in `.ai-kit.json`.
-   - `scripts/check_install.py`: verifica prerequisiti, skill globali, progetto target, `.mcp.json`, policy (`--policy`), segreti (`--scan-secrets`), **drift detection** (`--strict`) e `Fix:` azionabili.
-   - `scripts/prereq_check.py`: pre-check prerequisiti OS con guida installazione (`winget`/`brew`/`apt`).
-   - `scripts/self_update.py`: updater dual-version (global vs workspace) con TTL cache e wizard detection.
-   - `resources/`: `ltm.py`, `ltm_web.py`, `backup.py`, `backup_web.py`, `secret_guard.py`, `mcp_probe.py`, `git_credential_gh_user.py`, `ltm-operations.md`, `docs_templates/`.
-2. **Memoria LTM (`ltm/`)**:
-   - Ledger JSONL append-only (`ltm/store/*.jsonl`), esclusi da Git.
-   - Runtime sintetico (`last-recall.md` max 400 parole, `active-context.json` max 8KB) per evitare saturazione del contesto.
-   - Web UI locale (`ltm/bin/ltm_web.py`) + comandi `delete`, `harmonize`, `compact`, `regenerate`.
+## Main Components
+1. **Distributable Skill (`ai-kit/`)**:
+   - `scripts/ai_kit.py`: unified CLI & chat dispatcher `/ai-kit <command>` (`install-cli` for global terminal command + OS locale auto-detect `en`/`it`).
+   - `scripts/ai_kit_setup.py`: idempotent wizard & batch multi-repo setup (`--profile minimal|standard|enterprise`, `--backup-location global|local`, `--team-git-url`). Persists `ai_kit_version` and `resource_hashes` in `.ai-kit.json`.
+   - `scripts/check_install.py`: verifies prerequisites, global skills, target project, `.mcp.json`, org policy (`--policy`), secrets (`--scan-secrets`), **drift detection** (`--strict`), storage telemetry, and actionable `Fix:` hints.
+   - `scripts/prereq_check.py`: OS prerequisites pre-check with install hints (`winget`/`brew`/`apt`).
+   - `scripts/self_update.py`: dual-version updater (global vs workspace) with 12h TTL cache and wizard detection.
+   - `resources/`: `ltm.py`, `ltm_web.py`, `backup.py`, `backup_web.py`, `secret_guard.py`, `ai_kit_log.py`, `observability_web.py`, `mcp_probe.py`, `git_credential_gh_user.py`, `ltm-operations.md`, `docs_templates/`.
+2. **LTM Memory (`ltm/`)**:
+   - Append-only JSONL ledgers (`ltm/store/*.jsonl`), gitignored.
+   - Synthetic runtime (`last-recall.md` max ~400 words, `active-context.json` max ~8KB) to avoid context saturation.
+   - Local Web UI (`ltm/bin/ltm_web.py`) + `delete`, `harmonize`, `compact`, `regenerate`.
 3. **Live Team Memory (`team-memory-mcp/`)**:
-   - `server.py`: Server MCP stdio `stdlib-only` backed da repository Git separato (o branch dedicato), con blocco segreti pre-push (`secret_guard`) e fallback su branch `*-conflict-*` in caso di conflitto rebase.
-   - `team_web.py`: Web UI documentazione condivisa su Git + `--digest`.
-4. **Safety & Governance**:
-   - `scripts/backup.py` & `scripts/backup_web.py`: snapshot timestampati (`global` in `~/.ai-kit-backups/` o `local` in `.ai-kit-backup/`) prima di ogni modifica + Web UI ricerca/purge.
-   - `scripts/secret_guard.py` + `ai-kit.policy.json`: scansione segreti/PII e gate CI (`ai-kit ci-check`).
-   - `tmp/` gitignored per script temporanei ingegnerizzati (vietato scripting inline; promozione a `scripts/` a `"FINE SESSIONE"`).
+   - `server.py`: `stdlib-only` stdio MCP server backed by a separate Git repo (or dedicated branch), with pre-push secret blocking (`secret_guard`) and automatic `*-conflict-*` fallback branch on rebase conflicts.
+   - `team_web.py`: shared Git docs Web UI + `--digest`.
+4. **Safety, Security & Observability**:
+   - `scripts/backup.py` & `scripts/backup_web.py`: timestamped snapshots (`global` in `~/.ai-kit-backups/` or `local` in `.ai-kit-backup/`) before edits + Search & Purge Web UI.
+   - `scripts/ai_kit_log.py` & `scripts/observability_web.py`: uniform NDJSON structured logging (`~/.ai-kit-logs/ai-kit.jsonl`, Datadog/Vector-ready) across all scripts + Search & Purge Web UI (`ai-kit observability`).
+   - `scripts/secret_guard.py` + `ai-kit.policy.json`: Secret/PII scanning and CI gate (`ai-kit ci-check`).
+   - `tmp/` gitignored for temporary engineered scripts (no inline scripting; promote useful ones to `scripts/` at `"SESSION END"` / `"FINE SESSIONE"`).

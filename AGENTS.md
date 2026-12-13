@@ -1,70 +1,70 @@
 # AGENTS.md — AI-KIT Workspace Instructions (Harness-Independent)
 
-Istruzioni condivise per qualsiasi AI coding agent/harness (Antigravity, Claude Code, GitHub Copilot, Codex, Kiro, Cursor, ecc.).
+Shared instructions for any AI coding agent/harness (Antigravity, Claude Code, GitHub Copilot, Codex, Kiro, Cursor, etc.).
 
-## Regole operative
+## Operational Rules
 
-1. **Correggi sempre i problemi rilevati**: quando individui bug, inconsistenze, duplicati, riferimenti obsoleti o gap tecnici verificati, correggili direttamente invece di limitarti a segnalarli (chiedi conferma solo per azioni distruttive o irreversibili).
-2. **Analisi esplicita**: se l'utente chiede solo di analizzare/verificare senza modifiche, resta in sola lettura.
-3. **Backup automatico prima di ogni modifica (fuori Git)**: prima di qualsiasi modifica ai file di progetto, esegui `python scripts/backup.py --reason "<motivo>"`. I backup sono salvati fuori dal repository Git (`~/.ai-kit-backups/<progetto>/`).
-4. **Mai scripting inline — Script ingegnerizzati in `tmp/`**: non eseguire script inline (`python -c`, one-liner complessi). Crea sempre script temporanei in `tmp/` (ignorata da Git) ingegnerizzati, parametrici, riutilizzabili e con documentazione automatica (`--help` / `Get-Help`, docstring/`.SYNOPSIS`).
-5. **Consultare `docs/` prima di operare**: leggere la documentazione di progetto pertinente prima di modificare codice o configurazioni.
-6. **Aggiornare `docs/` dopo scoperte**: mantenere allineata la documentazione di progetto seguendo i template strutturati.
-7. **Mai inferire**: solo fatti verificati, dichiarare ipotesi come tali.
-8. **Release bump obbligatorio (solo su autorizzazione)**: ad ogni modifica a file distribuiti (`ai-kit/`, `caveman/`, `team-memory-mcp/`, `README.md`, `INSTALL.md`), prima del commit/push autorizzato incrementa `AI_KIT_VERSION` in `ai-kit/scripts/ai_kit_setup.py`, esegui `python scripts/build_dist.py --sync-global` e `python scripts/verify_ai_kit.py`.
-9. **Mai commit/push/release/bump senza autorizzazione esplicita**: esegui `git commit`, `git push`, `gh release` o bump versione solo quando richiesto dall'utente, dopo verifica completa (edge case cross-OS, path, shell e test suite).
-10. **Comando unico `/ai-kit <comando>`**: se l'utente scrive `/ai-kit <comando>` in chat (`help`, `prereqs`, `local-doc`, `shared-doc`, `version`, `update`, `backup`, `setup`, `doctor`, `ci-check`, `secret-scan`, `digest`, `ltm`, `mcp-probe`), esegui `python ~/.agents/skills/ai-kit/scripts/ai_kit.py <comando>` (su Windows `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py`).
+1. **Always fix verified issues**: when you find verified bugs, inconsistencies, duplicates, stale references, or technical gaps, fix them directly instead of only reporting them (ask confirmation only for destructive or irreversible actions).
+2. **Read-only analysis**: if the user asks only to analyze/verify without modifications, remain strictly read-only.
+3. **Automatic backup before edits (outside Git)**: before modifying project files, run `python scripts/backup.py --reason "<reason>"`. Backups are stored outside Git (`~/.ai-kit-backups/<project>/` or `.ai-kit-backup/`).
+4. **Never use inline scripts — Engineered scripts in `tmp/`**: do not run inline scripts (`python -c`, complex one-liners). Always create temporary scripts in `tmp/` (gitignored), parameterized, reusable, and self-documented (`--help` / `Get-Help`, docstring/`.SYNOPSIS`).
+5. **Consult `docs/` before acting**: read relevant project documentation before modifying code or configurations.
+6. **Update `docs/` after discoveries**: keep project documentation aligned using the structured templates.
+7. **Never infer**: report only verified facts; explicitly label any hypothesis as inferred.
+8. **Mandatory release bump (only on authorization)**: on any change to distributed files (`ai-kit/`, `caveman/`, `team-memory-mcp/`, `README.md`, `INSTALL.md`), before an authorized commit/push increment `AI_KIT_VERSION` in `ai-kit/scripts/ai_kit_setup.py`, run `python scripts/build_dist.py --sync-global`, and run `python scripts/verify_ai_kit.py`. Keep `docs/assets/ai-kit-demo.gif` version-agnostic (never hardcode version numbers in the demo video; regenerate only when showcased features change).
+9. **Never commit/push/release/bump without explicit authorization**: run `git commit`, `git push`, `gh release`, or version bumps only when explicitly requested by the user, after full verification (cross-OS edge cases, paths, shells, and test suite).
+10. **Observability & Structured Logging (Mandatory)**: every existing and new script in `scripts/` MUST use `scripts/ai_kit_log.py` (`run_logged`) to emit uniform NDJSON logs (`~/.ai-kit-logs/ai-kit.jsonl`, Datadog/Vector-ready); inspect/search/purge via `ai-kit observability`.
+11. **Secure by Design (Mandatory)**: all existing and new code and documentation MUST follow *Secure by Design* principles (least privilege, input/path-traversal validation, zero secrets/PII via `secret_guard.py`, no `shell=True`, `127.0.0.1` binding for local Web UIs, atomic writes).
+12. **Unified command `/ai-kit <command>`**: when the user writes `/ai-kit <command>` in chat (`help`, `prereqs`, `local-doc`, `shared-doc`, `version`, `update`, `backup`, `observability`, `setup`, `doctor`, `ci-check`, `secret-scan`, `digest`, `ltm`, `mcp-probe`), run `python3 ~/.agents/skills/ai-kit/scripts/ai_kit.py <command>` (Windows: `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py`).
 
-## Memoria LTM & Documentazione Team (Driver obbligatorio)
+## LTM Memory & Team Documentation (Mandatory Driver)
 
-Questo workspace usa memoria locale a lungo termine in `ltm/` (gestita via `python ltm/bin/ltm.py`, vedi `docs/ltm-operations.md`):
+This workspace uses local Long-Term Memory in `ltm/` (managed via `python ltm/bin/ltm.py`, see `docs/ltm-operations.md`):
 
-- **A inizio sessione / quando serve contesto**: leggi `ltm/runtime/last-recall.md` e `ltm/runtime/active-context.json`, oppure esegui:
+- **At session start / when context is needed**: read `ltm/runtime/last-recall.md` and `ltm/runtime/active-context.json`, or run:
   - `python ltm/bin/ltm.py files --limit 10`
   - `python ltm/bin/ltm.py sessions --limit 5`
-  - `python ltm/bin/ltm.py search "<termine>"`
-- **Ad ogni sessione con decisioni, modifiche o nuove conoscenze**: registra un checkpoint in LTM e rigenera il runtime:
-  - `python ltm/bin/ltm.py checkpoint --from-json <path_json>` (o `capture-turn`)
+  - `python ltm/bin/ltm.py search "<term>"`
+- **Every session with decisions, edits, or discoveries**: record an LTM checkpoint and regenerate runtime:
+  - `python ltm/bin/ltm.py checkpoint --from-json <json_path>` (or `capture-turn`)
   - `python ltm/bin/ltm.py regenerate`
-- **Ispezione, pulizia e riarmonizzazione LTM**:
-  - Web UI: `python ltm/bin/ltm_web.py` (ricerca, selezione/cancellazione, rilevamento conflitti, riarmonizzazione)
+- **Inspect, clean, and harmonize LTM**:
+  - Web UI: `python ltm/bin/ltm_web.py` (search, select/delete, conflict detection, harmonize)
   - CLI: `python ltm/bin/ltm.py delete --store checkpoints --ids <id> --confirm` / `python ltm/bin/ltm.py harmonize --keep-last 20 --compact --confirm`
 
-## Workflow di inizio sessione ("INIZIO SESSIONE")
+## Session Start Workflow ("SESSION START" / "INIZIO SESSIONE")
 
-Quando l'utente dice `"INIZIO SESSIONE"`, esegui direttamente:
+When the user says `"SESSION START"` or `"INIZIO SESSIONE"`, run directly:
 
-1. Check versione AI-KIT (TTL 12h): `python ~/.agents/skills/ai-kit/scripts/self_update.py --check --project . --ttl-hours 12` (su Windows PowerShell `$env:USERPROFILE\.agents\skills\ai-kit\scripts\self_update.py`); se `update_available` o `workspace_outdated`, informa l'utente e proponi update (wizard `-i` se `requires_wizard=true`, scelta tra tutti i workspace o singolo progetto).
-2. Leggi `ltm/runtime/last-recall.md` e `ltm/runtime/active-context.json` (oppure `python ltm/bin/ltm.py files --limit 10` / `sessions --limit 5` / `health`).
-3. Leggi `docs/README.md` e i file in `docs/` pertinenti al task.
-4. Attiva tutte le direttive operative (`correggi sempre`, backup `scripts/backup.py` prima di ogni modifica, mai scripting inline/`tmp/`, Caveman Mode) e riassumi contesto attivo, thread aperti e prossimi passi. **Output obbligatorio in caveman `full` (no prosa).**
+1. Check AI-KIT version (12h TTL): `python3 ~/.agents/skills/ai-kit/scripts/self_update.py --check --project . --ttl-hours 12` (Windows PowerShell: `$env:USERPROFILE\.agents\skills\ai-kit\scripts\self_update.py`); if `update_available` or `workspace_outdated`, inform the user and offer update (wizard `-i` if `requires_wizard=true`, choice between all workspaces or single project).
+2. Read `ltm/runtime/last-recall.md` and `ltm/runtime/active-context.json` (or `python ltm/bin/ltm.py files --limit 10` / `sessions --limit 5` / `health`).
+3. Read `docs/README.md` and relevant `docs/` files.
+4. Activate all operational directives (`always fix`, `scripts/backup.py` before edits, no inline scripts/`tmp/`, Secure by Design, Observability, Caveman Mode) and summarize active context, open threads, and next steps. **Mandatory output in caveman `full` (no prose).**
 
-## Workflow di fine sessione ("FINE SESSIONE")
+## Session End Workflow ("SESSION END" / "FINE SESSIONE")
 
-Quando l'utente dice `"FINE SESSIONE"`, esegui direttamente:
+When the user says `"SESSION END"` or `"FINE SESSIONE"`, run directly:
 
-1. Leggi i file di documentazione in `docs/` pertinenti (incluso `docs/lessons.md` se presente).
-2. Identifica cosa è stato imparato/sviluppato nella sessione (procedure, errori scoperti, workaround, modifiche architetturali).
-3. Aggiorna la documentazione in `docs/` e rimuovi eventuali informazioni obsolete o duplicate.
-4. Salva checkpoint e rigenera il runtime in `ltm/`.
-5. Valuta gli script in `tmp/`: se utili al progetto, promuovili a script strutturali in `scripts/` con documentazione ed esempi d'uso in `docs/` (altrimenti rimuovili).
-6. Controlla i backup più vecchi di 1 settimana (`python scripts/backup.py --check-old --retention-days 7`) e **chiedi sempre all'utente** se svecchiarli (`--prune`) oppure mantenerli.
+1. Read relevant `docs/` files (including `docs/lessons.md` if present).
+2. Identify what was learned/built during the session (procedures, root-cause bugs, workarounds, architectural changes).
+3. Update `docs/` and remove any obsolete or duplicate information.
+4. Save an LTM checkpoint and regenerate runtime in `ltm/`.
+5. Review scripts in `tmp/`: promote useful ones to structural scripts in `scripts/` with docs/examples in `docs/` (otherwise remove them).
+6. Check backups older than 7 days (`python scripts/backup.py --check-old --retention-days 7`) and **always ask the user** whether to `--prune` or keep them.
 
-## Documentazione e componenti del progetto
+## Project Documentation & Components
 
-- `docs/ltm-operations.md` — CLI LTM e formati JSONL
-- `ai-kit/SKILL.md` — Skill distribuibile + template enterprise in `resources/docs_templates/`
-- `caveman/SKILL.md` — Skill efficienza token (caveman mode)
-- `team-memory-mcp/README.md` — MCP server Git-backed per condivisione live di team
-- `README.md` / `INSTALL.md` — Panoramica e guida all'installazione di AI-KIT
+- `docs/ltm-operations.md` — LTM CLI and JSONL formats
+- `ai-kit/SKILL.md` — Distributable skill + enterprise templates in `resources/docs_templates/`
+- `caveman/SKILL.md` — Token-efficiency skill (caveman mode)
+- `team-memory-mcp/README.md` — Git-backed MCP server for live team sharing
+- `README.md` / `INSTALL.md` — Overview and installation guide
 
-## Efficienza Token & Caveman Mode (SEMPRE ATTIVO — livello `full`)
+## Token Efficiency & Caveman Mode (ALWAYS ACTIVE — level `full`)
 
-OGNI risposta (incluso `INIZIO SESSIONE` / `FINE SESSIONE`) DEVE iniziare con `🦴` ed essere all'osso in caveman **full**:
-- **Indicatore obbligatorio (`🦴`)**: inizia OGNI risposta con `🦴` per confermare Caveman attivo.
-- **Stile `full`**: elimina articoli superflui, congiunzioni inutili, convenevoli, riempitivi, hedging. Frammenti OK, sinonimi corti. NO prosa.
-- **Mantieni esatti**: termini tecnici, path, simboli, errori, blocchi di codice. Codice, commit e PR in formato normale.
-- **Esempio NO**: `"Sessione avviata. Ho letto i file in docs/ e non risultano thread aperti. Dimmi su cosa lavorare."`
-- **Esempio SÌ**: `"🦴 Sessione OK. LTM vuoto, docs pronti, 0 thread aperti. Su cosa lavoriamo?"`
-- **Auto-Clarity**: usa testo chiaro completo solo per warning di sicurezza, azioni irreversibili o sequenze ambigue, poi riprendi caveman.
-- **Disattivazione**: solo su richiesta esplicita (`"stop caveman"` / `"normal mode"`).
+EVERY response (including `SESSION START` / `INIZIO SESSIONE` / `SESSION END` / `FINE SESSIONE`) MUST start with `🦴` and be ultra-concise in caveman **full**:
+- **Mandatory prefix (`🦴`)**: start EVERY response with `🦴` to confirm Caveman active.
+- **Style `full`**: drop unnecessary articles, filler, pleasantries, hedging. Fragments OK, short synonyms. NO prose.
+- **Keep exact**: technical terms, paths, symbols, errors, code blocks. Normal format for code, commits, and PRs.
+- **Auto-Clarity**: use full clear text only for security warnings, irreversible actions, or ambiguous sequences, then resume caveman.
+- **Deactivate**: only on explicit request (`"stop caveman"` / `"normal mode"`).

@@ -38,6 +38,12 @@ UPGRADE_NOTES: list[dict[str, Any]] = [
         "destructive": False,
         "summary": "Initial v1.0.1 release: backup_location (global/local), backup_web.py, team_web.py, secret_guard, cross-OS CLI.",
     },
+    {
+        "version": "1.0.2",
+        "requires_wizard": False,
+        "destructive": False,
+        "summary": "NDJSON observability logging + Web UI, doctor storage telemetry, Secure by Design directive, English standardization, Linux/cross-OS fixes, versionless demo GIF.",
+    },
 ]
 
 
@@ -467,6 +473,16 @@ def main() -> int:
 
 if __name__ == "__main__":
     try:
-        raise SystemExit(main())
+        res_dir = Path(__file__).resolve().parent.parent / "resources"
+        if str(res_dir) not in sys.path:
+            sys.path.insert(0, str(res_dir))
+        from ai_kit_log import run_logged  # noqa: WPS433
+
+        raise SystemExit(run_logged("self_update.py", main))
+    except ImportError:
+        try:
+            raise SystemExit(main())
+        except KeyboardInterrupt:
+            raise SystemExit(130)
     except KeyboardInterrupt:
         raise SystemExit(130)

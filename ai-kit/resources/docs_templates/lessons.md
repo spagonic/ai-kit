@@ -1,18 +1,17 @@
 # Lessons Learned & Known Workarounds
 
-Registro condiviso di bug non ovvi, problemi di ambiente, limitazioni di librerie e workaround verificati.
+Record non-obvious bugs, root causes, and verified workarounds so neither humans nor AI agents repeat them.
 
-## Template nuova voce
+## Template
 
 ```markdown
-### [YYYY-MM-DD] <Titolo breve del problema>
-- **Autore**: <nome/handle>
-- **Area**: <modulo / CI / DB / auth / build>
-- **Sintomo**: Cosa succedeva (errore esatto o comportamento osservato)?
-- **Causa radice**: Perché succedeva?
-- **Soluzione / Workaround**: Come risolverlo o evitarlo in futuro.
+## YYYY-MM-DD — <Short Problem Title>
+- **Area**: <component / file / tool>
+- **Symptom**: What was observed.
+- **Root Cause**: Verified technical cause.
+- **Solution / Workaround**: Exact fix or command applied.
 ```
 
 ---
 
-## Voci registrate
+## Recorded Entries

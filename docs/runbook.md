@@ -1,26 +1,27 @@
-# Runbook Operativo — AI-KIT Enterprise
+# Operations Runbook — AI-KIT Enterprise
 
-## Rollout su più repository aziendali
+## Multi-Repository Rollout
 ```bash
 export AI_KIT_TEAM_GIT_URL="https://github.com/<org>/<team-memory-repo>.git"
-python ~/.agents/skills/ai-kit/scripts/ai_kit_setup.py /path/repo-a /path/repo-b --yes
+ai-kit setup /path/repo-a --yes --profile enterprise
 ```
 
-## Verifica conformità, policy & sicurezza (CI/CD o audit)
+## Compliance, Policy & Security Gate (CI/CD or Audit)
 ```bash
 ai-kit ci-check --project /path/repo-a
 ai-kit doctor --project /path/repo-a
 ```
-Se segnala `project_drift`, segui il comando `Fix:` stampato (es. `ai-kit setup --yes` o `ai-kit update`).
+If `project_drift` is reported, follow the printed `Fix:` command (e.g. `ai-kit setup --yes` or `ai-kit update`).
 
-## Manutenzione LTM (anti-bloat & anti-conflitti)
-- Ispezione web interattiva: `python ltm/bin/ltm_web.py`
-- Anteprima riarmonizzazione: `python ltm/bin/ltm.py harmonize --dry-run`
-- Applica riarmonizzazione: `python ltm/bin/ltm.py harmonize --keep-last 20 --compact --confirm`
-- Cancellazione selettiva: `python ltm/bin/ltm.py delete --store checkpoints --ids <id> --confirm`
+## LTM Maintenance (Anti-Bloat & Conflict Resolution)
+- Interactive Web UI: `ai-kit local-doc` (or `python ltm/bin/ltm_web.py`)
+- Preview harmonization: `ai-kit ltm harmonize --dry-run`
+- Apply harmonization: `ai-kit ltm harmonize --keep-last 20 --compact --confirm`
+- Selective delete: `ai-kit ltm delete --store checkpoints --ids <id> --confirm`
 
-## Backup esterni & Ripristino
-- Crea backup pre-modifica: `python scripts/backup.py --reason "<motivo>"`
-- Verifica backup > 7 giorni: `python scripts/backup.py --check-old --retention-days 7`
-- Svecchia (solo su conferma utente): `python scripts/backup.py --prune --retention-days 7`
-- Lista backup disponibili: `python scripts/backup.py --list`
+## External Backups & Observability Logs
+- Create pre-edit backup: `ai-kit backup --reason "<reason>" --no-web`
+- Open Backup Search & Purge UI: `ai-kit backup`
+- Check backups older than 7 days: `python scripts/backup.py --check-old --retention-days 7`
+- Prune old backups (only with user confirmation): `python scripts/backup.py --prune --retention-days 7`
+- Open Observability Logs Web UI: `ai-kit observability`

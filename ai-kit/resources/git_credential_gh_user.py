@@ -36,6 +36,17 @@ def main() -> int:
 
 if __name__ == "__main__":
     try:
-        sys.exit(main())
+        from pathlib import Path as _Path
+        _here = str(_Path(__file__).resolve().parent)
+        if _here not in sys.path:
+            sys.path.insert(0, _here)
+        from ai_kit_log import run_logged  # noqa: WPS433
+
+        sys.exit(run_logged("git_credential_gh_user.py", main))
+    except ImportError:
+        try:
+            sys.exit(main())
+        except KeyboardInterrupt:
+            sys.exit(130)
     except KeyboardInterrupt:
         sys.exit(130)

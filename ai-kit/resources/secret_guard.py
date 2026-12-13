@@ -158,6 +158,16 @@ def main() -> int:
 
 if __name__ == "__main__":
     try:
-        raise SystemExit(main())
+        _here = str(Path(__file__).resolve().parent)
+        if _here not in sys.path:
+            sys.path.insert(0, _here)
+        from ai_kit_log import run_logged  # noqa: WPS433
+
+        raise SystemExit(run_logged("secret_guard.py", main))
+    except ImportError:
+        try:
+            raise SystemExit(main())
+        except KeyboardInterrupt:
+            raise SystemExit(130)
     except KeyboardInterrupt:
         raise SystemExit(130)

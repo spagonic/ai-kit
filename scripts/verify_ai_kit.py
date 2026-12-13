@@ -66,11 +66,11 @@ def check_setup_e2e(root: Path) -> None:
         gitignore = (proj / ".gitignore").read_text(encoding="utf-8")
         required_checks = [
             ((proj / "scripts" / "backup.py").exists(), "missing scripts/backup.py"),
-            ("Correggi sempre i problemi rilevati" in agents, "missing always-fix rule"),
+            (any(m in agents for m in ("Always fix verified issues", "Correggi sempre i problemi rilevati")), "missing always-fix rule"),
             ("scripts/backup.py" in agents, "missing backup rule"),
-            ("Mai scripting inline" in agents, "missing no-inline-scripting rule"),
-            ("INIZIO SESSIONE" in agents, "missing INIZIO SESSIONE keyword"),
-            ("FINE SESSIONE" in agents, "missing FINE SESSIONE keyword"),
+            (any(m in agents for m in ("Never use inline scripts", "Mai scripting inline")), "missing no-inline-scripting rule"),
+            (any(m in agents for m in ("SESSION START", "INIZIO SESSIONE")), "missing SESSION START / INIZIO SESSIONE keyword"),
+            (any(m in agents for m in ("SESSION END", "FINE SESSIONE")), "missing SESSION END / FINE SESSIONE keyword"),
             ("--retention-days 7" in agents, "missing 7-day retention check"),
             ("tmp/" in gitignore, "missing tmp/ in .gitignore"),
         ]

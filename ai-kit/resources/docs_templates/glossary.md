@@ -1,7 +1,7 @@
 # Domain Glossary
 
-Linguaggio ubiquo del progetto: definizioni condivise per evitare ambiguità tra business, sviluppatori e AI agent.
+Canonical terms, acronyms, and entities used across the project.
 
-| Termine | Definizione | Alias / Note |
+| Term | Definition | Aliases / Notes |
 |---|---|---|
-| _es. Tenant_ | _Organizzazione cliente isolata a livello dati_ | _Workspace_ |
+| | | |

@@ -87,6 +87,7 @@ Run `ai-kit <command>` from any terminal, or type `/ai-kit <command>` in chat:
 | `ai-kit version` | Show global vs workspace vs remote versions (read-only) |
 | `ai-kit update` | Apply updates to global skills & workspace(s) (`--scan-dir`, `--projects`, `--wizard-mode`) |
 | `ai-kit backup` | Create backup (if `--reason`) and launch Backup Search & Purge Web UI (`backup_web.py`) |
+| `ai-kit observability` | Launch Observability Web UI to search/filter/purge NDJSON logs (`observability_web.py`) |
 | `ai-kit setup` | Run setup/migration wizard (`--profile minimal\|standard\|enterprise`) |
 | `ai-kit doctor` | Full health check (skills, project, LTM, `.mcp.json`, MCP selftest) |
 | `ai-kit ci-check` | CI/PR gate (`--strict --policy --scan-secrets`) |
@@ -100,8 +101,8 @@ Run `ai-kit <command>` from any terminal, or type `/ai-kit <command>` in chat:
 
 ## 4. Daily Workflows & Operational Rules
 
-- **Session Start (`"INIZIO SESSIONE"`)**: checks AI-KIT version (12h TTL), reads `ltm/runtime/` and `docs/`, recalls live `team-memory` (if enabled), activates operational rules, and summarizes active context.
-- **Session End (`"FINE SESSIONE"`)**: updates `docs/`, saves LTM checkpoint + `regenerate`, promotes or cleans `tmp/` scripts, and checks backups older than 7 days (`--check-old --retention-days 7`).
+- **Session Start (`"SESSION START"` / `"INIZIO SESSIONE"`)**: checks AI-KIT version (12h TTL), reads `ltm/runtime/` and `docs/`, recalls live `team-memory` (if enabled), activates operational rules, and summarizes active context.
+- **Session End (`"SESSION END"` / `"FINE SESSIONE"`)**: updates `docs/`, saves LTM checkpoint + `regenerate`, promotes or cleans `tmp/` scripts, and checks backups older than 7 days (`--check-old --retention-days 7`).
 - **Core Rules in `AGENTS.md`**: fix verified issues directly; external backup (`scripts/backup.py`, `global` or `local` via `.ai-kit.json`) before edits; no inline scripts (engineered scripts in `tmp/`); no `commit`/`push`/`release`/`bump` without explicit authorization; Caveman Mode (`full`).
 
 ---
@@ -121,6 +122,8 @@ AI-KIT/
 │   └── resources/
 │       ├── backup.py                         # Cross-OS backup tool (global/local)
 │       ├── backup_web.py                     # Backup Search & Purge Web UI
+│       ├── ai_kit_log.py                     # Unified NDJSON observability logger (Datadog/Vector-ready)
+│       ├── observability_web.py              # Observability Logs Search & Purge Web UI
 │       ├── secret_guard.py                   # Stdlib-only Secret & PII scanner/redactor
 │       ├── ltm.py                            # Stdlib-only LTM CLI
 │       ├── ltm_web.py                        # LTM Web UI (search, delete, harmonize)

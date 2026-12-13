@@ -371,6 +371,16 @@ def main() -> int:
 
 if __name__ == "__main__":
     try:
-        raise SystemExit(main())
+        _res = Path(__file__).resolve().parent.parent / "ai-kit" / "resources"
+        if _res.is_dir() and str(_res) not in sys.path:
+            sys.path.insert(0, str(_res))
+        from ai_kit_log import run_logged  # noqa: WPS433
+
+        raise SystemExit(run_logged("team_web.py", main))
+    except ImportError:
+        try:
+            raise SystemExit(main())
+        except KeyboardInterrupt:
+            raise SystemExit(130)
     except KeyboardInterrupt:
         raise SystemExit(130)
