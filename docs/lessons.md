@@ -1,0 +1,60 @@
+# Lessons Learned & Known Workarounds
+
+Registro condiviso di bug non ovvi, problemi di ambiente, limitazioni di librerie e workaround verificati.
+
+## Template nuova voce
+
+```markdown
+### [YYYY-MM-DD] <Titolo breve del problema>
+- **Autore**: <nome/handle>
+- **Area**: <modulo / CI / DB / auth / build>
+- **Sintomo**: Cosa succedeva (errore esatto o comportamento osservato)?
+- **Causa radice**: Perché succedeva?
+- **Soluzione / Workaround**: Come risolverlo o evitarlo in futuro.
+```
+
+---
+
+## Voci registrate
+
+### [2026-12-08] Falsi positivi ZIP/Drift su Windows vs Linux per CRLF/LF
+- **Autore**: AI-KIT Session
+- **Area**: CI / `verify_ai_kit.py` / `check_install.py`
+- **Sintomo**: `check_zip_parity` e `project_drift` fallivano su checkout Git Windows/Linux per differenze `\r\n` vs `\n`.
+- **Causa radice**: `core.autocrlf` converte i line ending al checkout mentre lo ZIP mantiene i byte originali.
+- **Soluzione / Workaround**: Normalizzare `\r\n` → `\n` prima del confronto SHA-256 / byte-level.
+
+### [2026-12-08] Clone Git fresco con LTM in stato `degraded`
+- **Autore**: AI-KIT Session
+- **Area**: LTM / `check_install.py`
+- **Sintomo**: Subito dopo `git clone`, `ltm.py health` e `validate` fallivano per assenza di `ltm/store/` e `ltm/runtime/` (gitignored).
+- **Causa radice**: Git non traccia directory vuote né ledger locali privati.
+- **Soluzione / Workaround**: `check_install.py` esegue automaticamente `ltm.py repair` + `regenerate` se `ltm/store` o `ltm/runtime` mancano.
+
+### [2026-12-08] Conflitto `untracked working tree files` in `team-memory-mcp`
+- **Autore**: AI-KIT Session
+- **Area**: `team-memory-mcp/server.py`
+- **Sintomo**: `git pull --rebase` falliva su `lessons.md` non tracciato dopo che un altro dev aveva pushato prima.
+- **Causa radice**: `ensure_base_files()` creava tutti i file base locali ma `commit_and_push` committava solo il file target.
+- **Soluzione / Workaround**: `ensure_base_files()` ritorna i path creati e `commit_and_push` li committa subito; `sync_pull()` esegue `git clean -fd` prima del pull.
+
+### [2026-12-08] Caveman Mode ignorato su `INIZIO SESSIONE` e collisione `.backup-*` in `~/.agents/skills`
+- **Autore**: AI-KIT Session
+- **Area**: `ai_kit_setup.py` / `AGENTS.md` / `~/.agents/skills/`
+- **Sintomo**: Agente dichiarava `Caveman ultra` attivo ma rispondeva in prosa normale; Antigravity caricava `caveman.backup-20260829` invece di `caveman`.
+- **Causa radice**: Regole Caveman in `AGENTS.md` senza vincoli per livello (`ultra`), senza esempi NO/SÌ e senza obbligo esplicito su `INIZIO SESSIONE`; cartella backup in `~/.agents/skills/` con stesso `name: caveman` generava collisione.
+- **Soluzione / Workaround**: Esplicitare regole per livello (`lite`/`full`/`ultra`), esempi NO/SÌ e output caveman obbligatorio su `INIZIO SESSIONE`; rimuovere eventuali `*.backup-*` da `~/.agents/skills/`.
+
+### [2026-12-08] Versione `AI_KIT_VERSION` hardcoded in `tests/test_ai_kit.py`
+- **Autore**: AI-KIT Session
+- **Area**: CI / `tests/test_ai_kit.py`
+- **Sintomo**: `test_01_setup_idempotent_team_mcp_and_drift` falliva dopo bump `1.1.0` → `1.1.1`.
+- **Causa radice**: Asserzione hardcoded `"1.1.0"` invece di leggere `AI_KIT_VERSION` da `ai_kit_setup.py`.
+- **Soluzione / Workaround**: Estrarre `AI_KIT_VERSION` via regex da `ai-kit/scripts/ai_kit_setup.py` nel test.
+
+### [2026-12-11] team-memory-mcp: push fallisce con più account `gh` / Copilot non vede il server
+- **Autore**: spagonicgit
+- **Area**: `ai_kit_setup.py` / `team-memory-mcp` / `check_install.py`
+- **Sintomo**: (1) `fatal: unable to get password from user` su push memoria quando l'account `gh` attivo non è quello con accesso al repo; (2) Copilot VS Code non carica `team-memory` (legge `.vscode/mcp.json`, non `.mcp.json`); (3) re-run del setup cancellava env custom in `.mcp.json`; (4) `--team-subdir`/`--author` solo via edit manuale `.ai-kit.json`; (5) `check_install --with-mcp` crash `TimeoutExpired` (selftest ~55s su Windows vs timeout 30s).
+- **Causa radice**: helper globale `gh auth git-credential` usa l'account attivo; setup scriveva solo `.mcp.json` sovrascrivendo `env`; `run_cmd` non gestiva timeout.
+- **Soluzione / Workaround**: v1.1.6: `--team-gh-user`/`--team-git-email` → `scripts/git_credential_gh_user.py` iniettato via `GIT_CONFIG_*` (no `gh auth switch`, no token su file); `.vscode/mcp.json` se harness `copilot`; merge env; flag `--team-subdir`/`--author`; `scripts/mcp_probe.py` per verifica E2E; timeout selftest 180s + gestione `TimeoutExpired`.

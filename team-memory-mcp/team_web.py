@@ -1,0 +1,376 @@
+#!/usr/bin/env python3
+"""team_web.py — AI-KIT Shared Team Docs Web UI (Git-backed team-memory viewer & search).
+
+Stdlib-only local web server (127.0.0.1) to browse, search, and sync shared
+team documentation from team-memory-mcp's Git repository cache.
+
+Examples:
+  python team-memory-mcp/team_web.py --project .
+  python team-memory-mcp/team_web.py --git-url https://github.com/org/team-memory.git --branch main
+  python team-memory-mcp/team_web.py --project . --export-html tmp/shared-docs.html
+"""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import hashlib
+import http.server
+import json
+import locale
+import os
+import subprocess
+import sys
+import urllib.parse
+import webbrowser
+from pathlib import Path
+from typing import Any
+
+
+def detect_lang(override: str = "auto") -> str:
+    if override in ("en", "it"):
+        return override
+    env_lang = os.environ.get("AI_KIT_LANG", "").strip().lower()
+    if env_lang.startswith("it"):
+        return "it"
+    if env_lang.startswith("en"):
+        return "en"
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        if os.environ.get(var, "").lower().startswith("it"):
+            return "it"
+    if os.name == "nt":
+        try:
+            if (ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF) == 0x10:
+                return "it"
+        except Exception:
+            pass
+    try:
+        if (locale.getlocale()[0] or "").lower().startswith("it"):
+            return "it"
+    except Exception:
+        pass
+    return "en"
+
+
+def resolve_project_root(path_arg: str) -> Path | None:
+    if path_arg.strip():
+        p = Path(path_arg).expanduser().resolve()
+        return p if p.is_dir() else None
+    cwd = Path.cwd().resolve()
+    if (cwd / ".mcp.json").is_file() or (cwd / ".ai-kit.json").is_file():
+        return cwd
+    return None
+
+
+def resolve_team_config(
+    project: Path | None,
+    git_url: str = "",
+    branch: str = "",
+    subdir: str = "",
+    cache_dir: str = "",
+) -> dict[str, str]:
+    cfg = {
+        "git_url": git_url or os.environ.get("TEAM_MEMORY_GIT_URL", ""),
+        "branch": branch or os.environ.get("TEAM_MEMORY_BRANCH", ""),
+        "subdir": subdir or os.environ.get("TEAM_MEMORY_SUBDIR", ""),
+        "cache_dir": cache_dir or os.environ.get("TEAM_MEMORY_LOCAL_CACHE", ""),
+        "git_config_env": {},
+    }
+    if project:
+        mcp_path = project / ".mcp.json"
+        if mcp_path.is_file():
+            try:
+                data = json.loads(mcp_path.read_text(encoding="utf-8", errors="replace"))
+                env = (data.get("mcpServers") or {}).get("team-memory", {}).get("env") or {}
+                cfg["git_url"] = cfg["git_url"] or str(env.get("TEAM_MEMORY_GIT_URL", ""))
+                cfg["branch"] = cfg["branch"] or str(env.get("TEAM_MEMORY_BRANCH", ""))
+                cfg["subdir"] = cfg["subdir"] or str(env.get("TEAM_MEMORY_SUBDIR", ""))
+                cfg["cache_dir"] = cfg["cache_dir"] or str(env.get("TEAM_MEMORY_LOCAL_CACHE", ""))
+                cfg["git_config_env"] = {
+                    k: str(v) for k, v in env.items() if k.startswith("GIT_CONFIG_")
+                }
+            except (OSError, json.JSONDecodeError):
+                pass
+        aikit_path = project / ".ai-kit.json"
+        if aikit_path.is_file():
+            try:
+                ak = json.loads(aikit_path.read_text(encoding="utf-8", errors="replace"))
+                cfg["git_url"] = cfg["git_url"] or str(ak.get("team_memory_git_url", ""))
+                cfg["branch"] = cfg["branch"] or str(ak.get("team_memory_branch", ""))
+                cfg["subdir"] = cfg["subdir"] or str(ak.get("team_memory_subdir", ""))
+            except (OSError, json.JSONDecodeError):
+                pass
+
+    cfg["branch"] = cfg["branch"] or "main"
+    if not cfg["cache_dir"] and cfg["git_url"]:
+        key = hashlib.sha256(f"{cfg['git_url']}::{cfg['branch']}".encode("utf-8")).hexdigest()[:12]
+        cfg["cache_dir"] = str(Path.home() / ".cache" / "ai-kit-team-memory" / key)
+    return cfg
+
+
+def docs_root_from_cfg(cfg: dict[str, str]) -> Path | None:
+    if not cfg.get("cache_dir"):
+        return None
+    base = Path(cfg["cache_dir"]).expanduser().resolve()
+    sub = cfg.get("subdir", "").strip("/\\")
+    return (base / sub) if sub else base
+
+
+def sync_repo(cfg: dict[str, str]) -> dict[str, Any]:
+    """Ensure local cache repo is cloned and pulled using server.py's GitMemoryBackend."""
+    if not cfg.get("git_url"):
+        return {"ok": False, "error": "TEAM_MEMORY_GIT_URL non configurato (.mcp.json / .ai-kit.json / --git-url)"}
+    env = {**os.environ, **(cfg.get("git_config_env") or {})}
+    server_dir = Path(__file__).resolve().parent
+    if str(server_dir) not in sys.path:
+        sys.path.insert(0, str(server_dir))
+    old_env = os.environ.copy()
+    try:
+        os.environ.update(env)
+        import server as tm_server  # noqa: WPS433
+
+        backend = tm_server.GitMemoryBackend(
+            git_url=cfg["git_url"],
+            branch=cfg["branch"],
+            cache_dir=cfg["cache_dir"] or None,
+            subdir=cfg["subdir"],
+        )
+        backend.ensure_repo()
+        return {"ok": True, "docs_root": str(backend.docs_root), "branch": backend.branch}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+    finally:
+        os.environ.clear()
+        os.environ.update(old_env)
+
+
+def collect_docs(docs_root: Path | None) -> list[dict[str, Any]]:
+    if not docs_root or not docs_root.is_dir():
+        return []
+    docs: list[dict[str, Any]] = []
+    for f in sorted(docs_root.rglob("*.md"), key=lambda p: p.as_posix().lower()):
+        if ".git" in f.parts:
+            continue
+        rel = f.relative_to(docs_root).as_posix()
+        try:
+            content = f.read_text(encoding="utf-8", errors="replace")
+            mtime = f.stat().st_mtime
+        except OSError:
+            continue
+        docs.append({
+            "path": rel,
+            "size": len(content.encode("utf-8")),
+            "lines": len(content.splitlines()),
+            "mtime": mtime,
+            "content": content,
+        })
+    return docs
+
+
+HTML_TEMPLATE = r"""<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AI-KIT Shared Team Docs</title>
+<style>
+  :root { --bg:#0f172a; --panel:#1e293b; --border:#334155; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--text); height:100vh; display:flex; flex-direction:column; }
+  header { padding:12px 20px; border-bottom:1px solid var(--border); background:#0b1220; display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  h1 { margin:0; font-size:17px; }
+  .meta { font-size:12px; color:var(--muted); }
+  .controls { display:flex; gap:8px; align-items:center; }
+  input, button { background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:7px 11px; font-size:13px; }
+  button { cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  .layout { flex:1; display:grid; grid-template-columns:300px 1fr; min-height:0; }
+  aside { border-right:1px solid var(--border); overflow:auto; padding:10px; background:#111a2e; }
+  .doc-item { padding:8px 10px; border-radius:6px; cursor:pointer; font-size:13px; margin-bottom:4px; word-break:break-word; }
+  .doc-item:hover { background:#1e293b; }
+  .doc-item.active { background:#0369a1; color:#fff; }
+  .doc-sub { font-size:11px; color:var(--muted); }
+  .doc-item.active .doc-sub { color:#bae6fd; }
+  main { overflow:auto; padding:24px 32px; }
+  pre { background:#0b1220; border:1px solid var(--border); border-radius:8px; padding:14px; overflow:auto; white-space:pre-wrap; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:13px; line-height:1.5; }
+  .empty { color:var(--muted); padding:24px; }
+  @media (max-width: 780px) { .layout { grid-template-columns:1fr; grid-template-rows:220px 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>AI-KIT Shared Team Docs</h1>
+    <div class="meta" id="meta"></div>
+  </div>
+  <div class="controls">
+    <input id="q" type="text" placeholder="Cerca nei file condivisi..." />
+    <button onclick="pullRepo()">Sync Git (Pull)</button>
+  </div>
+</header>
+<div class="layout">
+  <aside id="list"></aside>
+  <main id="viewer"><div class="empty">Seleziona un documento o configura team-memory.</div></main>
+</div>
+<script>
+const INIT = __INITIAL_DATA__;
+const LANG = INIT.lang || 'en';
+if (LANG === 'en') {
+  document.getElementById('q').placeholder = 'Search shared docs...';
+}
+let DOCS = INIT.docs || [];
+let CURRENT_DOCS = [];
+let INFO = INIT.info || {};
+let ACTIVE = DOCS.length ? DOCS[0].path : null;
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function render() {
+  document.getElementById('meta').textContent = `${DOCS.length} file · branch ${INFO.branch || 'main'} · ${INFO.docs_root || 'non configurato'}`;
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const filtered = DOCS.filter(d => !q || d.path.toLowerCase().includes(q) || d.content.toLowerCase().includes(q));
+  CURRENT_DOCS = filtered;
+  const list = document.getElementById('list');
+  list.innerHTML = filtered.map((d, i) => {
+    const cls = d.path === ACTIVE ? 'doc-item active' : 'doc-item';
+    return `<div class="${cls}" onclick="selectDoc(${i})"><div>${esc(d.path)}</div><div class="doc-sub">${d.lines} righe · ${d.size} B</div></div>`;
+  }).join('') || '<div class="empty">Nessun documento trovato.</div>';
+  const cur = filtered.find(d => d.path === ACTIVE) || filtered[0];
+  if (cur) {
+    ACTIVE = cur.path;
+    document.getElementById('viewer').innerHTML = `<h2>${esc(cur.path)}</h2><pre>${esc(cur.content)}</pre>`;
+  } else {
+    document.getElementById('viewer').innerHTML = '<div class="empty">Nessun documento disponibile.</div>';
+  }
+}
+function selectDoc(idx) { const d = CURRENT_DOCS[idx]; if (d) { ACTIVE = d.path; render(); } }
+async function pullRepo() {
+  const res = await fetch('/api/pull', { method: 'POST' });
+  const data = await res.json();
+  if (!data.ok) return alert('Sync fallito: ' + (data.error || 'errore'));
+  const r2 = await fetch('/api/docs');
+  const d2 = await r2.json();
+  DOCS = d2.docs || []; INFO = d2.info || {};
+  render();
+}
+document.getElementById('q').addEventListener('input', render);
+render();
+</script>
+</body>
+</html>
+"""
+
+
+def render_html(docs: list[dict[str, Any]], info: dict[str, Any], lang: str = "en") -> str:
+    payload = json.dumps({"lang": lang, "docs": docs, "info": info}, ensure_ascii=False).replace("</", "<\\/")
+    return HTML_TEMPLATE.replace("__INITIAL_DATA__", payload)
+
+
+def make_handler(cfg: dict[str, str], lang: str = "en"):
+    class TeamDocsHandler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+        def _send_json(self, code: int, payload: dict[str, Any]) -> None:
+            raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_GET(self) -> None:
+            parsed = urllib.parse.urlparse(self.path)
+            root = docs_root_from_cfg(cfg)
+            docs = collect_docs(root)
+            info = {"git_url": cfg.get("git_url"), "branch": cfg.get("branch"), "docs_root": str(root) if root else None}
+            if parsed.path == "/":
+                body = render_html(docs, info, lang=lang).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if parsed.path == "/api/docs":
+                self._send_json(200, {"docs": docs, "info": info})
+                return
+            self._send_json(404, {"error": "not found"})
+
+        def do_POST(self) -> None:
+            parsed = urllib.parse.urlparse(self.path)
+            if parsed.path == "/api/pull":
+                self._send_json(200, sync_repo(cfg))
+                return
+            self._send_json(404, {"error": "not found"})
+
+    return TeamDocsHandler
+
+
+def build_digest(docs: list[dict[str, Any]], cfg: dict[str, str]) -> dict[str, Any]:
+    decisions = next((d for d in docs if d["path"] == "decisions.md"), None)
+    lessons = next((d for d in docs if d["path"] == "lessons.md"), None)
+    handoffs = [d for d in docs if d["path"].startswith("handoffs/") and not d["path"].endswith("README.md")]
+    return {
+        "branch": cfg.get("branch", "main"),
+        "docs_count": len(docs),
+        "decisions_headings": [ln for ln in (decisions["content"].splitlines() if decisions else []) if ln.startswith("## ")][-10:],
+        "lessons_headings": [ln for ln in (lessons["content"].splitlines() if lessons else []) if ln.startswith("## ")][-10:],
+        "handoffs": [h["path"] for h in handoffs[-10:]],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="AI-KIT Shared Team Docs Web UI.")
+    parser.add_argument("--project", default="", help="Project root to read .mcp.json / .ai-kit.json")
+    parser.add_argument("--git-url", default="", help="Team memory Git URL")
+    parser.add_argument("--branch", default="", help="Team memory Git branch")
+    parser.add_argument("--subdir", default="", help="Team memory repo subfolder")
+    parser.add_argument("--cache-dir", default="", help="Override local cache directory")
+    parser.add_argument("--pull", action="store_true", help="Pull latest docs from Git before serving")
+    parser.add_argument("--digest", action="store_true", help="Print JSON team activity digest and exit")
+    parser.add_argument("--port", type=int, default=0, help="HTTP port (0 = auto-select)")
+    parser.add_argument("--no-browser", action="store_true", help="Do not open browser automatically")
+    parser.add_argument("--export-html", default="", help="Export static HTML snapshot and exit")
+    parser.add_argument("--lang", choices=["auto", "en", "it"], default="auto", help="UI language")
+    args = parser.parse_args()
+
+    lang = detect_lang(args.lang)
+    proj = resolve_project_root(args.project)
+    cfg = resolve_team_config(proj, args.git_url, args.branch, args.subdir, args.cache_dir)
+    if args.pull:
+        sync_repo(cfg)
+
+    root = docs_root_from_cfg(cfg)
+    docs = collect_docs(root)
+    info = {"git_url": cfg.get("git_url"), "branch": cfg.get("branch"), "docs_root": str(root) if root else None}
+
+    if args.digest:
+        print(json.dumps(build_digest(docs, cfg), indent=2, ensure_ascii=False))
+        return 0
+
+    if args.export_html:
+        out_path = Path(args.export_html).expanduser().resolve()
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(render_html(docs, info, lang=lang), encoding="utf-8")
+        print(json.dumps({"action": "export_html", "path": str(out_path), "count": len(docs)}))
+        return 0
+
+    handler = make_handler(cfg, lang=lang)
+    with http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler) as httpd:
+        port = httpd.server_address[1]
+        url = f"http://127.0.0.1:{port}/"
+        print(json.dumps({"action": "serve", "url": url, **info}))
+        if not args.no_browser and not os.environ.get("CI"):
+            webbrowser.open(url)
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            pass
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except KeyboardInterrupt:
+        raise SystemExit(130)

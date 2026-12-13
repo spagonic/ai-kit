@@ -1,0 +1,147 @@
+# AI-KIT — Harness-Independent Workspace, Enterprise Docs & Live Team Memory
+
+> **Language:** English | [Italiano](README.it.md)
+
+A **zero-dependency** (Python 3.10+ stdlib-only), cross-OS (**Windows / macOS / Linux**) toolkit that makes any project **independent of the AI coding harness** (**Antigravity, Claude Code, GitHub Copilot, Codex, Kiro, Cursor**) with:
+
+1. **Personal Local Long-Term Memory (LTM)** persistent across sessions (`ltm/`).
+2. **Structured Enterprise Documentation** shared in Git (`docs/`), with a single consistent schema for the whole team.
+3. **Live Team Sharing on Git** via [`team-memory-mcp`](team-memory-mcp/README.md) (dedicated repo or branch, multi-account `gh` support).
+4. **Enterprise Security & Operations**: Secret/PII Guard (`secret_guard.py`), Org Policy (`ai-kit.policy.json`), Backup Manager Web UI (`backup_web.py`), and Caveman token-saving mode.
+
+### Quick Demo (Walkthrough)
+
+![AI-KIT Enterprise Demo](docs/assets/ai-kit-demo.gif)
+
+Step-by-step tutorial & video storyboard: [docs/tutorials/enterprise-demo.md](docs/tutorials/enterprise-demo.md) ([Italiano](docs/tutorials/enterprise-demo.it.md)).
+
+---
+
+## 1. Initial Setup (Once per Machine)
+
+> **Prerequisites**: Python 3.10+ and Git in `PATH` (no external packages needed). Run `prereq_check.py` first to verify your OS and get exact install commands if anything is missing.
+
+1. **Download AI-KIT** — clone this repo or download `ai-kit.zip` from [GitHub Releases](https://github.com/spagonic/ai-kit/releases):
+   ```bash
+   git clone https://github.com/spagonic/ai-kit.git
+   cd ai-kit
+   ```
+2. **Check prerequisites**:
+   ```bash
+   python3 ./ai-kit/scripts/prereq_check.py   # Windows: python .\ai-kit\scripts\prereq_check.py
+   ```
+3. **Install skills globally (`~/.agents/skills/`)**:
+   - **Windows (PowerShell)**:
+     ```powershell
+     New-Item -ItemType Directory -Force "$env:USERPROFILE\.agents\skills" | Out-Null
+     Copy-Item -Recurse -Force ".\ai-kit" "$env:USERPROFILE\.agents\skills\ai-kit"
+     Copy-Item -Recurse -Force ".\caveman" "$env:USERPROFILE\.agents\skills\caveman"
+     Copy-Item -Recurse -Force ".\team-memory-mcp" "$env:USERPROFILE\.agents\skills\team-memory-mcp"
+     ```
+   - **Linux / macOS**:
+     ```bash
+     mkdir -p "$HOME/.agents/skills"
+     cp -r ./ai-kit ./caveman ./team-memory-mcp "$HOME/.agents/skills/"
+     ```
+4. **Install global `ai-kit` terminal command (`install-cli`) & verify**:
+   - **Windows (PowerShell)**:
+     ```powershell
+     python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py" install-cli
+     ai-kit doctor
+     ```
+   - **Linux / macOS**:
+     ```bash
+     python3 "$HOME/.agents/skills/ai-kit/scripts/ai_kit.py" install-cli
+     ai-kit doctor
+     ```
+
+Full step-by-step guide: [INSTALL.md](INSTALL.md) ([Italiano](INSTALL.it.md)).
+
+---
+
+## 2. Enable AI-KIT in Any Project
+
+```bash
+# Interactive wizard (persists choices in .ai-kit.json):
+ai-kit setup /path/to/project
+
+# Non-interactive enterprise profile:
+ai-kit setup /path/to/project --yes --profile enterprise
+
+# Verify strict compliance + policy + secret scan:
+ai-kit ci-check --project /path/to/project
+```
+
+---
+
+## 3. Unified Command `ai-kit <command>` (Terminal & Chat `/ai-kit`)
+
+Run `ai-kit <command>` from any terminal, or type `/ai-kit <command>` in chat:
+
+| Command | Description |
+|---|---|
+| `ai-kit help` | List all available commands and flags |
+| `ai-kit prereqs` | Check OS prerequisites (`Python >= 3.10`, `Git`, `gh`, skills) with install hints |
+| `ai-kit local-doc` | Launch LTM local memory & docs Web UI (`ltm_web.py`) |
+| `ai-kit shared-doc` | Launch Git-backed shared team docs Web UI (`team_web.py`) |
+| `ai-kit version` | Show global vs workspace vs remote versions (read-only) |
+| `ai-kit update` | Apply updates to global skills & workspace(s) (`--scan-dir`, `--projects`, `--wizard-mode`) |
+| `ai-kit backup` | Create backup (if `--reason`) and launch Backup Search & Purge Web UI (`backup_web.py`) |
+| `ai-kit setup` | Run setup/migration wizard (`--profile minimal\|standard\|enterprise`) |
+| `ai-kit doctor` | Full health check (skills, project, LTM, `.mcp.json`, MCP selftest) |
+| `ai-kit ci-check` | CI/PR gate (`--strict --policy --scan-secrets`) |
+| `ai-kit secret-scan` | Scan files or `--staged` Git diff for secrets/PII (`secret_guard.py`) |
+| `ai-kit digest` | Print shared team activity digest (`decisions`, `lessons`, `handoffs`) |
+| `ai-kit ltm <args>` | Pass-through to LTM CLI (`health`, `search`, `sessions`, `harmonize`) |
+| `ai-kit mcp-probe` | Probe live MCP servers configured in `.mcp.json` |
+| `ai-kit install-cli` | Install global `ai-kit` terminal shim (`WindowsApps`/`$PROFILE` or `~/.local/bin`) |
+
+---
+
+## 4. Daily Workflows & Operational Rules
+
+- **Session Start (`"INIZIO SESSIONE"`)**: checks AI-KIT version (12h TTL), reads `ltm/runtime/` and `docs/`, recalls live `team-memory` (if enabled), activates operational rules, and summarizes active context.
+- **Session End (`"FINE SESSIONE"`)**: updates `docs/`, saves LTM checkpoint + `regenerate`, promotes or cleans `tmp/` scripts, and checks backups older than 7 days (`--check-old --retention-days 7`).
+- **Core Rules in `AGENTS.md`**: fix verified issues directly; external backup (`scripts/backup.py`, `global` or `local` via `.ai-kit.json`) before edits; no inline scripts (engineered scripts in `tmp/`); no `commit`/`push`/`release`/`bump` without explicit authorization; Caveman Mode (`full`).
+
+---
+
+## 5. Repository Structure
+
+```text
+AI-KIT/
+├── ai-kit/
+│   ├── SKILL.md                              # Skill definition (SKILL.md standard)
+│   ├── scripts/
+│   │   ├── ai_kit.py                         # Unified CLI & chat dispatcher
+│   │   ├── ai_kit_setup.py                   # Idempotent setup & migration wizard
+│   │   ├── check_install.py                  # Prerequisites, policy, secret scan & project check
+│   │   ├── prereq_check.py                   # OS prerequisites checker & install guide
+│   │   └── self_update.py                    # Dual-version GitHub updater
+│   └── resources/
+│       ├── backup.py                         # Cross-OS backup tool (global/local)
+│       ├── backup_web.py                     # Backup Search & Purge Web UI
+│       ├── secret_guard.py                   # Stdlib-only Secret & PII scanner/redactor
+│       ├── ltm.py                            # Stdlib-only LTM CLI
+│       ├── ltm_web.py                        # LTM Web UI (search, delete, harmonize)
+│       ├── ltm-operations.md                 # LTM operations & JSONL format reference
+│       └── docs_templates/                   # Enterprise doc templates
+├── caveman/SKILL.md                          # Token-efficiency skill (caveman full)
+├── team-memory-mcp/
+│   ├── server.py                             # Git-backed stdio MCP server (stdlib-only)
+│   ├── team_web.py                           # Shared Team Docs Web UI + --digest
+│   └── README.md                             # MCP configuration & tools
+├── docs/tutorials/enterprise-demo.md         # Enterprise tutorial & demo storyboard
+├── dist/ai-kit.zip                           # Distributable release package
+├── INSTALL.md / INSTALL.it.md                # Step-by-step installation guide (EN / IT)
+└── README.md / README.it.md                  # Overview & quick reference (EN / IT)
+```
+
+### Build, Verify & Test
+
+```bash
+python scripts/build_dist.py --sync-global
+python scripts/verify_ai_kit.py
+python -m unittest discover -s tests -v
+python team-memory-mcp/server.py --selftest
+```

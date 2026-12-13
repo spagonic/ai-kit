@@ -1,0 +1,101 @@
+# Installation Guide — AI-KIT (Step-by-Step)
+
+> **Language:** English | [Italiano](INSTALL.it.md)
+
+Operational guide to install **AI-KIT** (`ai-kit` + `caveman` + `team-memory-mcp`) from `dist/ai-kit.zip` or this Git repository on **Windows, macOS, or Linux**.
+
+---
+
+## Step 1 — Check Prerequisites
+
+- **Python 3.10+** in `PATH` (zero external dependencies: Python stdlib-only).
+- **Git** in `PATH` (required for `team-memory-mcp` and recommended for LTM).
+- **Automatic Pre-Check** (from the cloned/extracted folder, before installing):
+  ```bash
+  python3 ./ai-kit/scripts/prereq_check.py   # Windows: python .\ai-kit\scripts\prereq_check.py
+  ```
+  Reports what is present or missing and prints exact OS commands (`winget` / `brew` / `apt`) for any missing tool.
+
+---
+
+## Step 2 — Download AI-KIT
+
+### Option 1 — From Git (recommended)
+```bash
+git clone https://github.com/spagonic/ai-kit.git
+cd ai-kit
+```
+
+### Option 2 — From Release ZIP (`ai-kit.zip`)
+Download `ai-kit.zip` from [GitHub Releases](https://github.com/spagonic/ai-kit/releases) and extract it:
+- **Windows (PowerShell)**:
+  ```powershell
+  Expand-Archive -Path ".\ai-kit.zip" -DestinationPath "C:\temp\ai-kit-dist" -Force
+  cd C:\temp\ai-kit-dist
+  ```
+- **Linux / macOS**:
+  ```bash
+  unzip -o ./ai-kit.zip -d ~/ai-kit-dist
+  cd ~/ai-kit-dist
+  ```
+
+---
+
+## Step 3 — Install Skills Globally (`~/.agents/skills/`)
+
+- **Windows (PowerShell)**:
+  ```powershell
+  New-Item -ItemType Directory -Force "$env:USERPROFILE\.agents\skills" | Out-Null
+  Copy-Item -Recurse -Force ".\ai-kit" "$env:USERPROFILE\.agents\skills\ai-kit"
+  Copy-Item -Recurse -Force ".\caveman" "$env:USERPROFILE\.agents\skills\caveman"
+  Copy-Item -Recurse -Force ".\team-memory-mcp" "$env:USERPROFILE\.agents\skills\team-memory-mcp"
+  ```
+- **Linux / macOS**:
+  ```bash
+  mkdir -p "$HOME/.agents/skills"
+  cp -r ./ai-kit ./caveman ./team-memory-mcp "$HOME/.agents/skills/"
+  ```
+
+### Install Global `ai-kit` Terminal Command & Verify
+
+- **Windows (PowerShell)**:
+  ```powershell
+  python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py" install-cli
+  ai-kit doctor
+  ```
+- **Linux / macOS**:
+  ```bash
+  python3 "$HOME/.agents/skills/ai-kit/scripts/ai_kit.py" install-cli
+  ai-kit doctor
+  ```
+
+---
+
+## Step 4 — Initialize a Project
+
+```bash
+# Interactive wizard:
+ai-kit setup /path/to/project
+
+# Non-interactive enterprise profile:
+ai-kit setup /path/to/project --yes --profile enterprise
+```
+
+During the interactive wizard you can configure:
+- Target harnesses (`antigravity`, `claude`, `copilot`, `codex`, `cursor`)
+- `docs/` enterprise templates & `ltm/` local memory
+- Caveman Mode (`lite` / `full` / `ultra`)
+- `team-memory-mcp` (shared Git repo/branch + optional `--team-gh-user` multi-account auth)
+- Pre-edit backup location (`global` in `~/.ai-kit-backups/` or `local` in `.ai-kit-backup/`)
+
+---
+
+## Step 5 — Updates (Global & Workspaces)
+
+```bash
+# Check global vs workspace versions (read-only):
+ai-kit version --scan-dir ~/projects   # Windows: C:\temp
+
+# Update global skills + all workspaces:
+ai-kit update --scan-dir ~/projects
+```

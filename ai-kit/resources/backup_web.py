@@ -1,0 +1,551 @@
+#!/usr/bin/env python3
+"""backup_web.py — AI-KIT Backup Web UI (search, inspect, purge global & local backups).
+
+Stdlib-only local web server (127.0.0.1) for inspecting, searching, and purging
+AI-KIT backups across global (~/.ai-kit-backups/) and local (<workspace>/.ai-kit-backup/).
+
+Examples:
+  python scripts/backup_web.py
+  python scripts/backup_web.py --project . --scan-dir ~/projects --no-browser
+  python scripts/backup_web.py --export-html tmp/backups.html
+"""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import datetime as dt
+import html
+import http.server
+import json
+import locale
+import os
+import shutil
+import urllib.parse
+import webbrowser
+from pathlib import Path
+from typing import Any
+
+
+def detect_lang(override: str = "auto") -> str:
+    if override in ("en", "it"):
+        return override
+    env_lang = os.environ.get("AI_KIT_LANG", "").strip().lower()
+    if env_lang.startswith("it"):
+        return "it"
+    if env_lang.startswith("en"):
+        return "en"
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        if os.environ.get(var, "").lower().startswith("it"):
+            return "it"
+    if os.name == "nt":
+        try:
+            if (ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF) == 0x10:
+                return "it"
+        except Exception:
+            pass
+    try:
+        if (locale.getlocale()[0] or "").lower().startswith("it"):
+            return "it"
+    except Exception:
+        pass
+    return "en"
+
+
+def resolve_project_root(path_arg: str) -> Path:
+    if path_arg.strip():
+        return Path(path_arg).expanduser().resolve()
+    script_dir = Path(__file__).resolve().parent
+    if script_dir.name == "scripts" and script_dir.parent.is_dir():
+        return script_dir.parent.resolve()
+    return Path.cwd().resolve()
+
+
+def parse_timestamp(dir_name: str, fallback_ts: float) -> dt.datetime:
+    # Supports YYYYMMDD-HHMMSS, YYYYMMDD-HHMMSS-N, and skills-YYYYMMDD-HHMMSS
+    cleaned = dir_name.removeprefix("skills-")
+    for fmt in ("%Y%m%d-%H%M%S",):
+        try:
+            return dt.datetime.strptime(cleaned[:15], fmt)
+        except ValueError:
+            continue
+    return dt.datetime.fromtimestamp(fallback_ts)
+
+
+def dir_size_bytes(path: Path) -> tuple[int, int]:
+    total = 0
+    count = 0
+    for item in path.rglob("*"):
+        if item.is_file():
+            if item.name == ".backup-meta.json":
+                continue
+            try:
+                total += item.stat().st_size
+                count += 1
+            except OSError:
+                pass
+    return total, count
+
+
+def read_meta(backup_dir: Path) -> dict[str, Any]:
+    meta_file = backup_dir / ".backup-meta.json"
+    if meta_file.is_file():
+        try:
+            return json.loads(meta_file.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, json.JSONDecodeError):
+            pass
+    return {}
+
+
+def collect_backups(
+    global_root: Path,
+    project_root: Path | None = None,
+    scan_dir: Path | None = None,
+) -> tuple[list[dict[str, Any]], set[Path]]:
+    """Collect backups from global_root, local project/.ai-kit-backup, and optional scan_dir.
+
+    Returns (entries, allowed_backup_dirs) where allowed_backup_dirs is the exact set
+    of resolved backup directories that may be inspected or purged via the API.
+    """
+    entries: list[dict[str, Any]] = []
+    allowed: set[Path] = set()
+    now = dt.datetime.now()
+
+    def add_entry(backup_dir: Path, scope: str, project_name: str, project_path: str) -> None:
+        resolved = backup_dir.resolve()
+        if resolved in allowed or not resolved.is_dir():
+            return
+        allowed.add(resolved)
+        meta = read_meta(resolved)
+        ts = parse_timestamp(resolved.name, resolved.stat().st_ctime)
+        age_days = round((now - ts).total_seconds() / 86400.0, 2)
+        size_b, file_cnt = dir_size_bytes(resolved)
+        entries.append(
+            {
+                "scope": scope,
+                "name": resolved.name,
+                "project_name": project_name,
+                "project_path": str(meta.get("project") or project_path),
+                "reason": str(meta.get("reason") or ""),
+                "created_at": str(meta.get("created_at") or ts.strftime("%Y-%m-%dT%H:%M:%S")),
+                "age_days": age_days,
+                "files_count": int(meta.get("files_count") if meta.get("files_count") is not None else file_cnt),
+                "size_bytes": size_b,
+                "path": str(resolved),
+            }
+        )
+
+    if global_root.is_dir():
+        for container in sorted(global_root.iterdir(), key=lambda p: p.name.lower()):
+            if not container.is_dir():
+                continue
+            if container.name.startswith("skills-"):
+                add_entry(container, "skills", "global-skills", str(Path.home() / ".agents" / "skills"))
+            else:
+                proj_label = container.name.rsplit("-", 1)[0] if "-" in container.name else container.name
+                for sub in sorted(container.iterdir(), key=lambda p: p.name, reverse=True):
+                    if sub.is_dir():
+                        add_entry(sub, "global", proj_label, "")
+
+    local_roots: list[Path] = []
+    if project_root and (project_root / ".ai-kit-backup").is_dir():
+        local_roots.append(project_root)
+    if scan_dir and scan_dir.is_dir():
+        if (scan_dir / ".ai-kit-backup").is_dir() and scan_dir.resolve() not in {p.resolve() for p in local_roots}:
+            local_roots.append(scan_dir)
+        for child in sorted(scan_dir.iterdir(), key=lambda p: p.name.lower()):
+            if child.is_dir() and (child / ".ai-kit-backup").is_dir():
+                if child.resolve() not in {p.resolve() for p in local_roots}:
+                    local_roots.append(child)
+
+    for proj in local_roots:
+        bk_dir = proj / ".ai-kit-backup"
+        for sub in sorted(bk_dir.iterdir(), key=lambda p: p.name, reverse=True):
+            if sub.is_dir():
+                add_entry(sub, "local", proj.name, str(proj.resolve()))
+
+    entries.sort(key=lambda e: e["created_at"], reverse=True)
+    return entries, allowed
+
+
+HTML_TEMPLATE = r"""<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AI-KIT Backup Manager</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8;
+    --danger: #ef4444; --warn: #f59e0b; --ok: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: #0b1220; }
+  h1 { margin: 0; font-size: 18px; }
+  .stats { display: flex; gap: 16px; font-size: 13px; color: var(--muted); }
+  .stats b { color: var(--text); }
+  main { max-width: 1280px; margin: 0 auto; padding: 20px 24px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
+  input, select, button { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+  input[type="text"] { flex: 1; min-width: 220px; }
+  input[type="number"] { width: 90px; }
+  button { cursor: pointer; font-weight: 500; }
+  button:hover { border-color: var(--accent); }
+  button.danger { background: #7f1d1d; border-color: var(--danger); }
+  button.danger:hover { background: #991b1b; }
+  button.primary { background: #0369a1; border-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); font-size: 13px; }
+  th { background: #162032; color: var(--muted); font-weight: 600; }
+  tr:hover td { background: #263349; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .b-global { background: #1e3a8a; color: #93c5fd; }
+  .b-local { background: #065f46; color: #6ee7b7; }
+  .b-skills { background: #581c87; color: #d8b4fe; }
+  .b-old { background: #78350f; color: #fcd34d; margin-left: 6px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); align-items: center; justify-content: center; padding: 24px; }
+  .modal.open { display: flex; }
+  .modal-card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; max-width: 820px; width: 100%; max-height: 80vh; display: flex; flex-direction: column; }
+  .modal-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .modal-body { padding: 14px 18px; overflow: auto; font-family: ui-monospace, monospace; font-size: 12px; }
+  .msg { margin-bottom: 12px; padding: 10px 14px; border-radius: 6px; background: #162032; border: 1px solid var(--border); font-size: 13px; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AI-KIT Backup Manager</h1>
+  <div class="stats">
+    <span>Totale: <b id="st-count">0</b></span>
+    <span>Spazio: <b id="st-size">0 B</b></span>
+    <span>Selezionati: <b id="st-sel">0</b></span>
+  </div>
+</header>
+<main>
+  <div id="msg" class="msg"></div>
+  <div class="toolbar">
+    <input id="q" type="text" placeholder="Cerca per progetto, motivo, path, timestamp..." />
+    <select id="scope">
+      <option value="all">Tutti gli scope</option>
+      <option value="global">Global (~/.ai-kit-backups)</option>
+      <option value="local">Local (.ai-kit-backup)</option>
+      <option value="skills">Skills (skills-*)</option>
+    </select>
+    <label style="font-size:13px;color:var(--muted)">Età ≥ <input id="minAge" type="number" min="0" value="0" /> gg</label>
+    <button onclick="selectAllVisible()">Seleziona visibili</button>
+    <button onclick="selectOld()">Seleziona &gt; 7gg</button>
+    <button class="danger" onclick="purgeSelected()">Purge selezionati</button>
+    <button class="danger" onclick="pruneOlder()">Purge &gt; N gg</button>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th><input id="chkAll" type="checkbox" onchange="toggleAll(this.checked)" /></th>
+        <th>Scope</th>
+        <th>Progetto</th>
+        <th>Creato</th>
+        <th>Età</th>
+        <th>Motivo</th>
+        <th>File / Dimensione</th>
+        <th>Azioni</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<div id="modal" class="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <b id="modal-title">Contenuto backup</b>
+      <button onclick="closeModal()">Chiudi</button>
+    </div>
+    <div id="modal-body" class="modal-body"></div>
+  </div>
+</div>
+<script>
+const STATIC_DATA = __INITIAL_DATA__;
+const LANG = STATIC_DATA.lang || 'en';
+const I18N = {
+  en: {
+    search: 'Search by project, reason, path, timestamp...',
+    all: 'All scopes', selVis: 'Select visible', selOld: 'Select > 7d',
+    purgeSel: 'Purge selected', pruneOld: 'Purge > N d', files: 'Files',
+    empty: 'Empty', noneSel: 'No backups selected.',
+    confirmPurge: n => `Permanently delete ${n} selected backup(s)?`,
+    confirmPrune: (sc, d) => `Delete all backups (scope=${sc}) older than ${d} days?`,
+    purgedMsg: (n, sz) => `Removed ${n} backup(s), freed ${sz}.`,
+    prunedMsg: (n, sz) => `Prune complete: removed ${n} backup(s), freed ${sz}.`,
+  },
+  it: {
+    search: 'Cerca per progetto, motivo, path, timestamp...',
+    all: 'Tutti gli scope', selVis: 'Seleziona visibili', selOld: 'Seleziona > 7gg',
+    purgeSel: 'Purge selezionati', pruneOld: 'Purge > N gg', files: 'File',
+    empty: 'Vuoto', noneSel: 'Nessun backup selezionato.',
+    confirmPurge: n => `Eliminare definitivamente ${n} backup selezionati?`,
+    confirmPrune: (sc, d) => `Eliminare tutti i backup (scope=${sc}) con età >= ${d} giorni?`,
+    purgedMsg: (n, sz) => `Rimossi ${n} backup, liberati ${sz}.`,
+    prunedMsg: (n, sz) => `Prune completato: rimossi ${n} backup, liberati ${sz}.`,
+  }
+}[LANG] || {};
+document.getElementById('q').placeholder = I18N.search;
+document.querySelector('#scope option[value="all"]').textContent = I18N.all;
+let BACKUPS = STATIC_DATA.backups || [];
+let CURRENT_LIST = [];
+const SELECTED = new Set();
+
+function fmtBytes(b) {
+  if (b < 1024) return b + ' B';
+  const u = ['KB','MB','GB']; let i = -1;
+  do { b /= 1024; i++; } while (b >= 1024 && i < u.length - 1);
+  return b.toFixed(1) + ' ' + u[i];
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function showMsg(txt) {
+  const m = document.getElementById('msg');
+  m.textContent = txt; m.style.display = 'block';
+}
+function filtered() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const sc = document.getElementById('scope').value;
+  const minAge = parseFloat(document.getElementById('minAge').value || '0') || 0;
+  return BACKUPS.filter(b => {
+    if (sc !== 'all' && b.scope !== sc) return false;
+    if (b.age_days < minAge) return false;
+    if (!q) return true;
+    return [b.project_name, b.project_path, b.reason, b.name, b.path, b.created_at].join(' ').toLowerCase().includes(q);
+  });
+}
+function render() {
+  const list = filtered();
+  CURRENT_LIST = list;
+  const tbody = document.getElementById('rows');
+  tbody.innerHTML = list.map((b, i) => {
+    const chk = SELECTED.has(b.path) ? 'checked' : '';
+    const oldBadge = b.age_days >= 7 ? '<span class="badge b-old">&gt;7gg</span>' : '';
+    return `<tr>
+      <td><input type="checkbox" ${chk} onchange="toggleOne(${i}, this.checked)" /></td>
+      <td><span class="badge b-${esc(b.scope)}">${esc(b.scope)}</span></td>
+      <td><b>${esc(b.project_name)}</b><div class="mono">${esc(b.path)}</div></td>
+      <td>${esc(b.created_at)}</td>
+      <td>${b.age_days.toFixed(1)} gg${oldBadge}</td>
+      <td>${esc(b.reason || '—')}</td>
+      <td>${b.files_count} file · ${fmtBytes(b.size_bytes)}</td>
+      <td><button onclick="inspectBackup(${i})">File</button></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('st-count').textContent = list.length;
+  document.getElementById('st-size').textContent = fmtBytes(list.reduce((a, b) => a + b.size_bytes, 0));
+  document.getElementById('st-sel').textContent = SELECTED.size;
+}
+function toggleOne(idx, on) { const p = CURRENT_LIST[idx]?.path; if (!p) return; if (on) SELECTED.add(p); else SELECTED.delete(p); render(); }
+function toggleAll(on) { filtered().forEach(b => on ? SELECTED.add(b.path) : SELECTED.delete(b.path)); render(); }
+function selectAllVisible() { toggleAll(true); }
+function selectOld() { BACKUPS.filter(b => b.age_days >= 7).forEach(b => SELECTED.add(b.path)); render(); }
+async function refresh() {
+  const res = await fetch('/api/backups');
+  const data = await res.json();
+  BACKUPS = data.backups || [];
+  render();
+}
+async function inspectBackup(idx) {
+  const p = CURRENT_LIST[idx]?.path;
+  if (!p) return;
+  const res = await fetch('/api/backup-files?path=' + encodeURIComponent(p));
+  const data = await res.json();
+  document.getElementById('modal-title').textContent = p;
+  document.getElementById('modal-body').innerHTML = (data.files || []).map(f => `<div>${esc(f.path)} (${fmtBytes(f.size)})</div>`).join('') || 'Vuoto';
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+async function purgeSelected() {
+  const paths = Array.from(SELECTED);
+  if (!paths.length) return alert('Nessun backup selezionato.');
+  if (!confirm(`Eliminare definitivamente ${paths.length} backup selezionati?`)) return;
+  const res = await fetch('/api/purge', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({paths}) });
+  const data = await res.json();
+  paths.forEach(p => SELECTED.delete(p));
+  showMsg(`Rimossi ${data.removed.length} backup, liberati ${fmtBytes(data.freed_bytes || 0)}.`);
+  await refresh();
+}
+async function pruneOlder() {
+  const days = parseInt(document.getElementById('minAge').value || '7', 10) || 7;
+  const sc = document.getElementById('scope').value;
+  if (!confirm(`Eliminare tutti i backup (scope=${sc}) con età >= ${days} giorni?`)) return;
+  const res = await fetch('/api/prune-old', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({retention_days: days, scope: sc}) });
+  const data = await res.json();
+  showMsg(`Prune completato: rimossi ${data.removed.length} backup, liberati ${fmtBytes(data.freed_bytes || 0)}.`);
+  await refresh();
+}
+['q','scope','minAge'].forEach(id => document.getElementById(id).addEventListener('input', render));
+render();
+</script>
+</body>
+</html>
+"""
+
+
+def render_html(initial_data: dict[str, Any]) -> str:
+    payload = json.dumps(initial_data, ensure_ascii=False).replace("</", "<\\/")
+    return HTML_TEMPLATE.replace("__INITIAL_DATA__", payload)
+
+
+def make_handler(global_root: Path, project_root: Path | None, scan_dir: Path | None, lang: str = "en"):
+    class BackupHandler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+        def _send_json(self, code: int, payload: dict[str, Any]) -> None:
+            raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _read_json_body(self) -> dict[str, Any]:
+            length = int(self.headers.get("Content-Length", "0") or "0")
+            raw = self.rfile.read(length) if length > 0 else b"{}"
+            return json.loads(raw.decode("utf-8"))
+
+        def do_GET(self) -> None:
+            parsed = urllib.parse.urlparse(self.path)
+            if parsed.path == "/":
+                entries, _ = collect_backups(global_root, project_root, scan_dir)
+                body = render_html({"lang": lang, "backups": entries}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+            if parsed.path == "/api/backups":
+                qs = urllib.parse.parse_qs(parsed.query)
+                q = (qs.get("q", [""])[0] or "").strip().lower()
+                scope = (qs.get("scope", ["all"])[0] or "all").strip().lower()
+                min_age = float(qs.get("min_age_days", ["0"])[0] or 0)
+                entries, _ = collect_backups(global_root, project_root, scan_dir)
+                out = [
+                    e for e in entries
+                    if (scope == "all" or e["scope"] == scope)
+                    and e["age_days"] >= min_age
+                    and (not q or q in " ".join([e["project_name"], e["project_path"], e["reason"], e["name"], e["path"]]).lower())
+                ]
+                self._send_json(200, {
+                    "backups": out,
+                    "total_count": len(out),
+                    "total_size_bytes": sum(e["size_bytes"] for e in out),
+                    "global_root": str(global_root),
+                    "project_root": str(project_root) if project_root else None,
+                })
+                return
+
+            if parsed.path == "/api/backup-files":
+                qs = urllib.parse.parse_qs(parsed.query)
+                raw_path = qs.get("path", [""])[0]
+                _, allowed = collect_backups(global_root, project_root, scan_dir)
+                target = Path(raw_path).resolve() if raw_path else None
+                if not target or target not in allowed:
+                    self._send_json(403, {"error": "invalid or unauthorized backup path"})
+                    return
+                files = [
+                    {"path": f.relative_to(target).as_posix(), "size": f.stat().st_size}
+                    for f in sorted(target.rglob("*")) if f.is_file()
+                ]
+                self._send_json(200, {"path": str(target), "files": files})
+                return
+
+            self._send_json(404, {"error": "not found"})
+
+        def do_POST(self) -> None:
+            parsed = urllib.parse.urlparse(self.path)
+            body = self._read_json_body()
+            entries, allowed = collect_backups(global_root, project_root, scan_dir)
+
+            if parsed.path == "/api/purge":
+                dry_run = bool(body.get("dry_run", False))
+                removed: list[str] = []
+                errors: list[str] = []
+                freed = 0
+                by_path = {e["path"]: e for e in entries}
+                for raw in body.get("paths", []):
+                    target = Path(str(raw)).resolve()
+                    if target not in allowed:
+                        errors.append(f"unauthorized: {html.escape(str(raw))}")
+                        continue
+                    freed += by_path.get(str(target), {}).get("size_bytes", 0)
+                    if not dry_run:
+                        shutil.rmtree(target)
+                    removed.append(str(target))
+                self._send_json(200, {"dry_run": dry_run, "removed": removed, "freed_bytes": freed, "errors": errors})
+                return
+
+            if parsed.path == "/api/prune-old":
+                days = float(body.get("retention_days", 7))
+                scope = str(body.get("scope", "all")).lower()
+                dry_run = bool(body.get("dry_run", False))
+                removed = []
+                freed = 0
+                for e in entries:
+                    if (scope == "all" or e["scope"] == scope) and e["age_days"] >= days:
+                        target = Path(e["path"]).resolve()
+                        if target in allowed:
+                            freed += e["size_bytes"]
+                            if not dry_run:
+                                shutil.rmtree(target)
+                            removed.append(e["path"])
+                self._send_json(200, {"dry_run": dry_run, "retention_days": days, "removed": removed, "freed_bytes": freed})
+                return
+
+            self._send_json(404, {"error": "not found"})
+
+    return BackupHandler
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="AI-KIT Backup Web UI (search, inspect, purge).")
+    parser.add_argument("--project", default="", help="Project root path (default: auto-detected)")
+    parser.add_argument("--backup-root", default="", help="Global backup root (default: ~/.ai-kit-backups)")
+    parser.add_argument("--scan-dir", default="", help="Optional parent dir to also scan local .ai-kit-backup folders")
+    parser.add_argument("--port", type=int, default=0, help="HTTP port (0 = auto-select)")
+    parser.add_argument("--no-browser", action="store_true", help="Do not open browser automatically")
+    parser.add_argument("--export-html", default="", help="Export static HTML snapshot and exit")
+    parser.add_argument("--lang", choices=["auto", "en", "it"], default="auto", help="UI language")
+    args = parser.parse_args()
+
+    lang = detect_lang(args.lang)
+    project_root = resolve_project_root(args.project)
+    global_root = Path(args.backup_root).expanduser().resolve() if args.backup_root.strip() else (Path.home() / ".ai-kit-backups")
+    scan_dir = Path(args.scan_dir).expanduser().resolve() if args.scan_dir.strip() else None
+
+    if args.export_html:
+        entries, _ = collect_backups(global_root, project_root, scan_dir)
+        out_path = Path(args.export_html).expanduser().resolve()
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(render_html({"lang": lang, "backups": entries}), encoding="utf-8")
+        print(json.dumps({"action": "export_html", "path": str(out_path), "count": len(entries)}))
+        return 0
+
+    handler = make_handler(global_root, project_root, scan_dir, lang=lang)
+    with http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler) as httpd:
+        port = httpd.server_address[1]
+        url = f"http://127.0.0.1:{port}/"
+        print(json.dumps({"action": "serve", "url": url, "global_root": str(global_root), "project": str(project_root)}))
+        if not args.no_browser and not os.environ.get("CI"):
+            webbrowser.open(url)
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            pass
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except KeyboardInterrupt:
+        raise SystemExit(130)

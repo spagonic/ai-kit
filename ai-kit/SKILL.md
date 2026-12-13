@@ -1,0 +1,101 @@
+---
+name: ai-kit
+description: >-
+  Make any project harness-independent (Antigravity, Claude Code, GitHub Copilot,
+  Codex, Kiro, Cursor) with AGENTS.md, cross-harness wrappers, universal docs/,
+  and agent-managed LTM memory. Use when migrating a Kiro project, setting up a
+  new project, or enabling continuous LTM learning across AI harnesses.
+---
+
+# Harness-Independent Workspace & Continuous LTM
+
+This skill standardizes any project so it works identically across **Antigravity, Claude Code, GitHub Copilot, Codex, Kiro, and Cursor**, with persistent local Long-Term Memory (`ltm/`).
+
+## Target Structure
+
+- `AGENTS.md`: Single source of truth for workspace rules, LTM recall/checkpoint/regenerate driver, `"INIZIO SESSIONE"` / `"FINE SESSIONE"` workflows, and `docs/` map.
+- `CLAUDE.md`: `@AGENTS.md` wrapper for Claude Code.
+- `.github/copilot-instructions.md`: Pointer to `AGENTS.md` for GitHub Copilot.
+- `docs/`: Enterprise documentation structure (`README.md`, `architecture.md`, `decisions.md`, `lessons.md`, `runbook.md`, `glossary.md`, `security.md`, `handoffs/`, `ltm-operations.md`), plus migrated steering docs (without `.kiro` frontmatter) and `docs/specs/` (if specs existed).
+- `ltm/`: Standalone `stdlib-only` Python LTM (`ltm/bin/ltm.py`, Web UI `ltm/bin/ltm_web.py`, `mode: "agent-managed"` in `ltm/config.json`).
+- `scripts/backup.py`: Cross-platform external pre-edit backup script (stored outside Git in `~/.ai-kit-backups/<project>/`) with 7-day retention check (`--check-old`, `--prune`).
+- `.gitignore`: Includes `ltm/` local-private ignore block, `.ai-kit-backup/`, and `tmp/` (for temporary engineered scripts).
+- No `.kiro/` directory.
+
+## How to Apply to Any Project
+
+Run the interactive, re-runnable setup wizard (persists choices in `.ai-kit.json`):
+
+```bash
+# Interactive wizard (asks all questions, loads .ai-kit.json defaults on re-run):
+python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>"
+
+# Non-interactive preview / apply / team rollout:
+python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --yes --dry-run
+python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --yes --team-git-url "<GIT_URL>"
+# Multi-account gh (no `gh auth switch`), same repo on dedicated branch:
+python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --yes --team-git-url "https://<user>@github.com/<org>/<repo>.git" --team-branch team-memory --team-subdir docs --team-gh-user <user> --team-git-email "<id>+<user>@users.noreply.github.com"
+```
+
+*(On Windows PowerShell use `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit_setup.py`.)*
+
+### What the script does
+1. Creates a pre-migration backup in `.ai-kit-backup/<YYYYMMDD-HHMMSS>/` (gitignored) of all existing configs, `.kiro/`, `docs/`, and `ltm/store/` before touching anything.
+2. Migrates `.kiro/steering/*.md` → `docs/` (stripping frontmatter), `.kiro/specs/<spec>/*.md` → `docs/specs/<spec>/`, and any other custom `.kiro/` files → `docs/migrated/kiro/`.
+3. Migrates hybrid/legacy rules (`.cursorrules`, `.cursor/rules/`, `.windsurfrules`, `GEMINI.md`) → `docs/migrated/` without losing content (pass `--cleanup-legacy` to remove originals after migration).
+4. Initializes or updates `ltm/` to `mode: "agent-managed"` (preserves existing `ltm/store/*.jsonl` data).
+5. Scaffolds missing enterprise documentation templates in `docs/` (`architecture.md`, `decisions.md`, `lessons.md`, `runbook.md`, `glossary.md`, `security.md`, `handoffs/`, `README.md`) without overwriting existing files.
+6. Patches `.gitignore` with `ltm/`, `.ai-kit-backup/`, `tmp/`, and `__pycache__/` ignore rules if missing.
+7. Creates or upgrades `AGENTS.md` (with `docs/` map, structured team rules, and Caveman Mode), `CLAUDE.md`, `.github/copilot-instructions.md`, and `docs/ltm-operations.md`.
+8. Installs `scripts/backup.py` for mandatory cross-platform pre-edit external backups (outside Git) and 7-day retention checks at session end (`"FINE SESSIONE"`).
+   - If team memory is enabled: writes/merges `team-memory` in `.mcp.json` and (harness `copilot`) `.vscode/mcp.json`, preserving custom env keys; installs `scripts/mcp_probe.py`; with `--team-gh-user` installs `scripts/git_credential_gh_user.py` and injects it via `GIT_CONFIG_*` (multi-account `gh`, no `gh auth switch`, no token on disk).
+9. Removes `.kiro/` (already backed up and migrated).
+10. Runs `ltm.py regenerate` and `ltm.py validate`.
+
+## Verification
+
+Inside `<PROJECT_PATH>`:
+
+```bash
+python "$HOME/.agents/skills/ai-kit/scripts/check_install.py" --project "<PROJECT_PATH>" --strict
+```
+
+Expected: `Result: PASS` (`"overall": "healthy"`, `"valid": true`, `"project_drift": in sync`).
+
+## LTM Web UI, Delete & Harmonize
+
+- Launch Web UI: `python ltm/bin/ltm_web.py` (search, select/delete, conflict detection, harmonize, `--export-html`).
+- Selective delete: `python ltm/bin/ltm.py delete --store checkpoints --ids <id> --confirm` (or `--match`, `--older-than-days`).
+- Harmonize: `python ltm/bin/ltm.py harmonize --keep-last 20 --compact --confirm`.
+
+## Unified CLI & Chat Commands (`/ai-kit <command>`)
+
+When the user types `/ai-kit <command>` in chat (or runs `ai_kit.py` from CLI), dispatch to `~/.agents/skills/ai-kit/scripts/ai_kit.py` (Windows: `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py`):
+
+- `/ai-kit help`: list all commands and flags (`ai_kit.py help`)
+- `/ai-kit prereqs`: check OS prerequisites (`python >= 3.10`, `git`, `gh`, global skills) and print install hints (`prereq_check.py`)
+- `/ai-kit local-doc`: launch LTM local docs/memory Web UI (`ltm/bin/ltm_web.py`)
+- `/ai-kit shared-doc`: launch Git-backed shared team docs Web UI (`team-memory-mcp/team_web.py`)
+- `/ai-kit version`: show global vs workspace vs remote versions (read-only)
+- `/ai-kit update`: apply updates to global skills and workspace(s) (`--scan-dir`, `--projects`, `--wizard-mode`)
+- `/ai-kit backup`: create backup (if `--reason` given) and launch Backup Web UI (`scripts/backup_web.py`)
+- `/ai-kit setup`: run setup/migration wizard (`ai_kit_setup.py`)
+- `/ai-kit doctor`: full health check (`check_install.py --with-mcp --strict`)
+- `/ai-kit ci-check`: CI/PR gate (`check_install.py --strict --policy --scan-secrets`)
+- `/ai-kit secret-scan`: scan files or staged Git diff for secrets/PII (`secret_guard.py`)
+- `/ai-kit digest`: print shared team activity digest (`team_web.py --digest`)
+- `/ai-kit ltm <args>`: pass-through to `ltm/bin/ltm.py`
+- `/ai-kit mcp-probe`: test configured MCP servers (`scripts/mcp_probe.py`)
+- `/ai-kit install-cli`: install global `ai-kit` terminal command (`~/.local/bin/ai-kit` on POSIX, `~/.agents/bin/ai-kit.cmd` + PowerShell `$PROFILE` on Windows)
+
+## Token Efficiency & Caveman Mode (ALWAYS ACTIVE)
+
+EVERY response (including session start/end summaries) MUST be terse ("all'osso", default **caveman full**):
+- **Drop**: articles, filler, pleasantries, hedging, unnecessary conjunctions. Fragments OK. Short synonyms. NO prose paragraphs.
+- **Keep**: exact technical terms, file paths, symbol names, errors, code blocks, commits/PRs (write code/commits normal).
+- **Level `ultra`**: abbreviate (`DB/auth/cfg/fn/impl/req/res`), arrows for causality (`X → Y`), one word if enough, ZERO full sentences.
+- **Pattern**: `[thing] [action] [reason]. [next step].`
+- **Example NO**: `"Session started. I read docs/ and found no open threads. Tell me what to work on."`
+- **Example YES (`full` / `ultra`)**: `"Session OK. LTM empty, docs ready, 0 open threads. Next?"` / `"Session OK. LTM: 0. Docs: ready. Threads: 0. Next?"`
+- **Auto-Clarity**: drop caveman briefly for security warnings, irreversible confirmations, or ambiguous multi-step sequences; resume immediately after.
+- **Off only**: when user explicitly says `"stop caveman"` or `"normal mode"`.

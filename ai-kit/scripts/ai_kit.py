@@ -1,0 +1,403 @@
+#!/usr/bin/env python3
+"""ai_kit.py — Unified AI-KIT CLI & chat-command dispatcher (/ai-kit <command>).
+
+Cross-platform entry point for all AI-KIT tools:
+  help        Show available commands and usage
+  local-doc   Launch LTM local memory & docs Web UI (ltm_web.py)
+  shared-doc  Launch Git-backed shared team docs Web UI (team_web.py)
+  version     Check global & workspace versions and apply updates (self_update.py)
+  backup      Create backup (if --reason given) and launch Backup Web UI (backup_web.py)
+  setup       Run AI-KIT setup/migration wizard (ai_kit_setup.py)
+  doctor      Verify global skills, project rules, LTM, and MCP health (check_install.py)
+  ltm         Pass-through to project LTM CLI (ltm/bin/ltm.py)
+  mcp-probe   Probe configured MCP servers in .mcp.json (mcp_probe.py)
+"""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import json
+import locale
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPTS_DIR = Path(__file__).resolve().parent
+SKILL_ROOT = SCRIPTS_DIR.parent
+RESOURCES_DIR = SKILL_ROOT / "resources"
+
+COMMANDS_EN: list[tuple[str, str]] = [
+    ("help", "List available commands and options"),
+    ("prereqs", "Pre-check OS prerequisites and install guide (prereq_check.py)"),
+    ("local-doc", "Launch LTM local memory & docs Web UI (ltm_web.py)"),
+    ("shared-doc", "Launch Git-backed shared team docs Web UI (team_web.py)"),
+    ("version", "Show global, workspace, and remote versions (read-only)"),
+    ("update", "Apply updates to global skills and workspace(s) (--scan-dir, --projects, --wizard-mode)"),
+    ("backup", "Create backup (if --reason) and launch Backup Search & Purge UI (backup_web.py)"),
+    ("setup", "Run project setup/migration wizard (ai_kit_setup.py)"),
+    ("doctor", "Full health check for global skills, project, LTM & MCP (check_install.py)"),
+    ("ci-check", "CI/PR gate: strict check + org policy (ai-kit.policy.json) + secret scan"),
+    ("secret-scan", "Scan files or staged Git diff for secrets/PII (secret_guard.py)"),
+    ("digest", "Team shared activity digest on team-memory (team_web.py --digest)"),
+    ("ltm", "Pass-through to LTM CLI (health, search, sessions, harmonize, ...)"),
+    ("mcp-probe", "Probe configured MCP servers in .mcp.json (mcp_probe.py)"),
+    ("install-cli", "Install global `ai-kit` terminal command (Windows/macOS/Linux)"),
+]
+
+COMMANDS_IT: list[tuple[str, str]] = [
+    ("help", "Elenca comandi disponibili e parametri"),
+    ("prereqs", "Pre-check prerequisiti di sistema e guida installazione (prereq_check.py)"),
+    ("local-doc", "Avvia Web UI memoria/documentazione locale LTM (ltm_web.py)"),
+    ("shared-doc", "Avvia Web UI documentazione condivisa su Git (team_web.py)"),
+    ("version", "Mostra versione globale, workspace e remota (sola lettura)"),
+    ("update", "Applica aggiornamenti a skill globali e workspace (--scan-dir, --projects, --wizard-mode)"),
+    ("backup", "Esegue backup (se --reason) e lancia Web UI backup ricerca/purge (backup_web.py)"),
+    ("setup", "Avvia wizard setup/migrazione progetto (ai_kit_setup.py)"),
+    ("doctor", "Diagnostica completa skill globali, progetto, LTM e MCP (check_install.py)"),
+    ("ci-check", "Gate CI/PR: verifica strict + org policy (ai-kit.policy.json) + secret scan"),
+    ("secret-scan", "Scansione segreti/PII su file o staged Git (secret_guard.py)"),
+    ("digest", "Riepilogo attività team condivisa su team-memory (team_web.py --digest)"),
+    ("ltm", "Passthrough CLI LTM (health, search, sessions, harmonize, ...)"),
+    ("mcp-probe", "Testa server MCP configurati in .mcp.json (mcp_probe.py)"),
+    ("install-cli", "Installa comando globale `ai-kit` per terminale (Windows/macOS/Linux)"),
+]
+
+COMMANDS = COMMANDS_EN  # Backward-compatible alias
+
+
+def detect_lang(override: str = "auto", project: Path | None = None) -> str:
+    if override in ("en", "it"):
+        return override
+    env_lang = os.environ.get("AI_KIT_LANG", "").strip().lower()
+    if env_lang.startswith("it"):
+        return "it"
+    if env_lang.startswith("en"):
+        return "en"
+    if project and (project / ".ai-kit.json").is_file():
+        try:
+            cfg_lang = str(json.loads((project / ".ai-kit.json").read_text(encoding="utf-8")).get("language", "")).strip().lower()
+            if cfg_lang in ("en", "it"):
+                return cfg_lang
+        except Exception:
+            pass
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        if os.environ.get(var, "").lower().startswith("it"):
+            return "it"
+    if os.name == "nt":
+        try:
+            if (ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF) == 0x10:
+                return "it"
+        except Exception:
+            pass
+    try:
+        if (locale.getlocale()[0] or "").lower().startswith("it"):
+            return "it"
+    except Exception:
+        pass
+    return "en"
+
+
+def _upsert_profile_block(profile_path: Path, block: str) -> bool:
+    start, end = "# >>> AI-KIT CLI >>>", "# <<< AI-KIT CLI <<<"
+    wrapped = f"{start}\n{block.rstrip()}\n{end}\n"
+    profile_path.parent.mkdir(parents=True, exist_ok=True)
+    text = profile_path.read_text(encoding="utf-8", errors="replace") if profile_path.is_file() else ""
+    if start in text and end in text:
+        new_text = re.sub(re.escape(start) + r"[\s\S]*?" + re.escape(end) + r"\r?\n?", lambda _m: wrapped, text)
+    else:
+        new_text = (text.rstrip() + "\n\n" if text.strip() else "") + wrapped
+    if new_text == text:
+        return False
+    profile_path.write_text(new_text, encoding="utf-8")
+    return True
+
+
+def install_cli(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="ai-kit install-cli", description="Install global `ai-kit` terminal command.")
+    ap.add_argument("--bin-dir", type=Path, default=None, help="Override target shim directory")
+    ap.add_argument("--no-profile", action="store_true", help="Do not modify shell profile ($PROFILE / .bashrc / .zshrc)")
+    ap.add_argument("--json", action="store_true", help="Output JSON result")
+    args = ap.parse_args(argv)
+
+    is_win = os.name == "nt"
+    bin_dir = (args.bin_dir or (Path.home() / (".agents/bin" if is_win else ".local/bin"))).expanduser().resolve()
+    bin_dir.mkdir(parents=True, exist_ok=True)
+
+    target_py = (SCRIPTS_DIR / "ai_kit.py").resolve()
+    created: list[str] = []
+
+    sh_path = bin_dir / "ai-kit"
+    sh_path.write_text(
+        "#!/usr/bin/env sh\n"
+        f'if command -v python3 >/dev/null 2>&1; then exec python3 "{target_py.as_posix()}" "$@"; fi\n'
+        f'exec python "{target_py.as_posix()}" "$@"\n',
+        encoding="utf-8",
+    )
+    if not is_win:
+        os.chmod(sh_path, 0o755)
+    created.append(str(sh_path))
+
+    if is_win:
+        cmd_content = f'@echo off\r\npython "{target_py}" %*\r\n'
+        cmd_path = bin_dir / "ai-kit.cmd"
+        cmd_path.write_text(cmd_content, encoding="utf-8")
+        created.append(str(cmd_path))
+        if args.bin_dir is None:
+            win_apps = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WindowsApps"
+            if win_apps.is_dir():
+                wa_cmd = win_apps / "ai-kit.cmd"
+                wa_cmd.write_text(cmd_content, encoding="utf-8")
+                created.append(str(wa_cmd))
+
+    profiles_updated: list[str] = []
+    if not args.no_profile:
+        if is_win:
+            ps_block = f'function ai-kit {{ python "{target_py}" @args }}'
+            ps_candidates: list[Path] = []
+            for shell_exe in ("pwsh", "powershell"):
+                try:
+                    pr = subprocess.run([shell_exe, "-NoProfile", "-Command", "$PROFILE"], capture_output=True, text=True, timeout=5, check=False)
+                    if pr.returncode == 0 and pr.stdout.strip():
+                        ps_candidates.append(Path(pr.stdout.strip()))
+                except OSError:
+                    pass
+            if not ps_candidates:
+                ps_candidates.append(Path.home() / "Documents" / "PowerShell" / "Microsoft.PowerShell_profile.ps1")
+            seen_prof: set[Path] = set()
+            for prof in ps_candidates:
+                res_p = prof.resolve()
+                if res_p not in seen_prof:
+                    seen_prof.add(res_p)
+                    if _upsert_profile_block(prof, ps_block):
+                        profiles_updated.append(str(prof))
+        else:
+            path_line = f'export PATH="{bin_dir}:$PATH"'
+            for rc in (Path.home() / ".zshrc", Path.home() / ".bashrc", Path.home() / ".profile"):
+                if rc.is_file():
+                    if _upsert_profile_block(rc, path_line):
+                        profiles_updated.append(str(rc))
+            if not profiles_updated and str(bin_dir) not in os.environ.get("PATH", ""):
+                rc = Path.home() / (".zshrc" if "zsh" in os.environ.get("SHELL", "") else ".bashrc")
+                if _upsert_profile_block(rc, path_line):
+                    profiles_updated.append(str(rc))
+
+    payload = {"status": "installed", "os": "windows" if is_win else "posix", "shims": created, "profiles_updated": profiles_updated}
+    if args.json:
+        print(json.dumps(payload, indent=2))
+    else:
+        print(f"[OK] Comando globale `ai-kit` installato in: {', '.join(created)}")
+        if profiles_updated:
+            print(f"[OK] Profili shell aggiornati: {', '.join(profiles_updated)} (riavvia terminale per usare `ai-kit` ovunque)")
+        else:
+            print("[OK] Profilo shell già aggiornato (o --no-profile). Riavvia terminale e usa `ai-kit help`.")
+    return 0
+
+
+def _resolve_project(project_arg: str) -> Path:
+    return Path(project_arg).expanduser().resolve() if project_arg.strip() else Path.cwd().resolve()
+
+
+def _run(cmd: list[str], cwd: Path | None = None, lang: str = "en") -> int:
+    proc = subprocess.Popen(cmd, cwd=str(cwd) if cwd else None)
+    try:
+        return proc.wait()
+    except KeyboardInterrupt:
+        try:
+            proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            proc.terminate()
+            proc.wait(timeout=2)
+        print("\n[OK] Arrestato (Ctrl+C)." if lang == "it" else "\n[OK] Stopped (Ctrl+C).")
+        return 0
+
+
+def print_help(as_json: bool = False, lang: str = "en") -> int:
+    items = COMMANDS_IT if lang == "it" else COMMANDS_EN
+    if as_json:
+        print(json.dumps({"lang": lang, "commands": [{"name": k, "description": v} for k, v in items]}, indent=2, ensure_ascii=False))
+        return 0
+    print("AI-KIT Unified CLI (/ai-kit <command> [args])\n")
+    for name, desc in items:
+        print(f"  {name:<12} {desc}")
+    print("\nOpzioni globali: --project <path>  --lang <auto|en|it>" if lang == "it" else "\nGlobal options: --project <path>  --lang <auto|en|it>")
+    print("Esempi:" if lang == "it" else "Examples:")
+    print("  ai-kit local-doc")
+    print("  ai-kit shared-doc --pull")
+    print("  ai-kit version")
+    print("  ai-kit update --scan-dir ~/projects")
+    print("  ai-kit backup --reason \"pre-refactor\"")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("command", nargs="?", default="help")
+    parser.add_argument("--project", default="", help="Target project path (default: cwd)")
+    parser.add_argument("--lang", choices=["auto", "en", "it"], default="auto", help="Output language")
+    known, rest = parser.parse_known_args(argv)
+
+    cmd = known.command.lower().strip()
+    proj = _resolve_project(known.project)
+    lang = detect_lang(known.lang, proj)
+
+    if cmd in ("help", "-h", "--help"):
+        return print_help(as_json=("--json" in rest), lang=lang)
+
+    if cmd in ("prereqs", "prereq"):
+        prereq_py = SCRIPTS_DIR / "prereq_check.py"
+        return _run([sys.executable, str(prereq_py), "--lang", lang, *rest], cwd=proj, lang=lang)
+
+    if cmd == "local-doc":
+        ltm_web = proj / "ltm" / "bin" / "ltm_web.py"
+        if not ltm_web.is_file():
+            print(f"[ERR] {ltm_web} non trovato. Esegui prima `/ai-kit setup`.", file=sys.stderr)
+            return 1
+        lw_args = list(rest) if "--lang" in rest else ["--lang", lang, *rest]
+        return _run([sys.executable, str(ltm_web), *lw_args], cwd=proj, lang=lang)
+
+    if cmd == "shared-doc":
+        team_web = SKILL_ROOT.parent / "team-memory-mcp" / "team_web.py"
+        if not team_web.is_file():
+            print(f"[ERR] {team_web} non trovato.", file=sys.stderr)
+            return 1
+        tw_args = list(rest) if "--lang" in rest else ["--lang", lang, *rest]
+        return _run([sys.executable, str(team_web), "--project", str(proj), *tw_args], cwd=proj, lang=lang)
+
+    if cmd == "version":
+        self_update = SCRIPTS_DIR / "self_update.py"
+        args = [a for a in rest if a != "--apply"]
+        if not any(a in args for a in ("--check", "--status")):
+            args = ["--status", *args]
+        if "--project" not in args and "--scan-dir" not in args and "--projects" not in args:
+            args = ["--project", str(proj), *args]
+        return _run([sys.executable, str(self_update), *args], cwd=proj, lang=lang)
+
+    if cmd == "update":
+        self_update = SCRIPTS_DIR / "self_update.py"
+        args = [a for a in rest if a != "--apply"]
+        has_scope = any(a in args for a in ("--project", "--scan-dir", "--projects"))
+        has_pos = any(
+            not a.startswith("-") and (i == 0 or not args[i - 1].startswith("-"))
+            for i, a in enumerate(args)
+        )
+        cmd_args = ["--apply", *([] if (has_scope or has_pos) else ["--project", str(proj)]), *args]
+        if "--wizard-mode" not in cmd_args and sys.stdin.isatty():
+            cmd_args.extend(["--wizard-mode", "auto"])
+        return _run([sys.executable, str(self_update), *cmd_args], cwd=proj, lang=lang)
+
+    if cmd == "backup":
+        bk_py = proj / "scripts" / "backup.py"
+        if not bk_py.is_file():
+            bk_py = RESOURCES_DIR / "backup.py"
+        bk_web = proj / "scripts" / "backup_web.py"
+        if not bk_web.is_file():
+            bk_web = RESOURCES_DIR / "backup_web.py"
+
+        no_web = "--no-web" in rest
+        web_args = [a for a in rest if a != "--no-web"]
+        reason = ""
+        if "--reason" in web_args:
+            idx = web_args.index("--reason")
+            if idx + 1 < len(web_args):
+                reason = web_args[idx + 1]
+                web_args = web_args[:idx] + web_args[idx + 2:]
+            else:
+                web_args = web_args[:idx]
+
+        if reason or no_web:
+            bk_cmd = [sys.executable, str(bk_py), "--project", str(proj)]
+            if reason:
+                bk_cmd += ["--reason", reason]
+            rc = _run(bk_cmd, cwd=proj, lang=lang)
+            if rc != 0 or no_web:
+                return rc
+        bw_args = list(web_args) if "--lang" in web_args else ["--lang", lang, *web_args]
+        return _run([sys.executable, str(bk_web), "--project", str(proj), *bw_args], cwd=proj, lang=lang)
+
+    if cmd == "setup":
+        setup_py = SCRIPTS_DIR / "ai_kit_setup.py"
+        has_dir_arg = any(Path(a).expanduser().is_dir() for a in rest if not a.startswith("-"))
+        target_args = rest if (has_dir_arg and not known.project) else [str(proj), *rest]
+        return _run([sys.executable, str(setup_py), *target_args], cwd=proj, lang=lang)
+
+    if cmd in ("doctor", "check"):
+        check_py = SCRIPTS_DIR / "check_install.py"
+        args = [a for a in rest if a != "--no-mcp"]
+        if "--project" not in args:
+            args = ["--project", str(proj), *args]
+        if "--with-mcp" not in args and "--no-mcp" not in rest:
+            args = ["--with-mcp", *args]
+        if "--strict" not in args:
+            args = ["--strict", *args]
+        return _run([sys.executable, str(check_py), *args], cwd=proj, lang=lang)
+
+    if cmd == "ci-check":
+        check_py = SCRIPTS_DIR / "check_install.py"
+        return _run([sys.executable, str(check_py), "--project", str(proj), "--strict", "--policy", "--scan-secrets", *rest], cwd=proj, lang=lang)
+
+    if cmd == "secret-scan":
+        sg_py = proj / "scripts" / "secret_guard.py"
+        if not sg_py.is_file():
+            sg_py = RESOURCES_DIR / "secret_guard.py"
+        return _run([sys.executable, str(sg_py), *rest], cwd=proj, lang=lang)
+
+    if cmd == "digest":
+        team_web = SKILL_ROOT.parent / "team-memory-mcp" / "team_web.py"
+        return _run([sys.executable, str(team_web), "--project", str(proj), "--digest", *rest], cwd=proj, lang=lang)
+
+    if cmd == "ltm":
+        ltm_py = proj / "ltm" / "bin" / "ltm.py"
+        if not ltm_py.is_file():
+            print(f"[ERR] {ltm_py} non trovato. Esegui prima `/ai-kit setup`.", file=sys.stderr)
+            return 1
+        return _run([sys.executable, str(ltm_py), *rest], cwd=proj, lang=lang)
+
+    if cmd == "mcp-probe":
+        probe_py = proj / "scripts" / "mcp_probe.py"
+        if not probe_py.is_file():
+            probe_py = RESOURCES_DIR / "mcp_probe.py"
+        probe_args = list(rest)
+        cfg_file: Path | None = None
+        if "--config" not in probe_args:
+            for cand in (proj / ".mcp.json", proj / ".vscode" / "mcp.json"):
+                if cand.is_file():
+                    cfg_file = cand
+                    probe_args.extend(["--config", str(cand)])
+                    break
+            if cfg_file is None:
+                msg = (
+                    f"[INFO] Nessun .mcp.json trovato in {proj}. `team-memory-mcp` è opzionale: esegui `ai-kit setup -i` per abilitarlo con un repo Git."
+                    if lang == "it"
+                    else f"[INFO] No .mcp.json found in {proj}. `team-memory-mcp` is optional: run `ai-kit setup -i` to enable it with a Git repo."
+                )
+                print(msg)
+                return 1
+        if "--server" not in probe_args and cfg_file is not None:
+            try:
+                cfg_data = json.loads(cfg_file.read_text(encoding="utf-8"))
+                srvs = cfg_data.get("mcpServers") or cfg_data.get("servers") or {}
+                if "team-memory" in srvs:
+                    probe_args.extend(["--server", "team-memory"])
+                elif srvs:
+                    probe_args.extend(["--server", next(iter(srvs))])
+            except Exception:
+                pass
+        return _run([sys.executable, str(probe_py), *probe_args], cwd=proj, lang=lang)
+
+    if cmd == "install-cli":
+        return install_cli(rest)
+
+    print(f"[ERR] Comando sconosciuto: {cmd}\n", file=sys.stderr)
+    print_help()
+    return 2
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except KeyboardInterrupt:
+        print("\n[OK] Stopped (Ctrl+C).")
+        raise SystemExit(130)
