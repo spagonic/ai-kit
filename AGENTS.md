@@ -39,15 +39,16 @@ When the user says `"SESSION START"` or `"INIZIO SESSIONE"`, run directly:
 1. Check AI-KIT version (12h TTL): `python3 ~/.agents/skills/ai-kit/scripts/self_update.py --check --project . --ttl-hours 12` (Windows PowerShell: `$env:USERPROFILE\.agents\skills\ai-kit\scripts\self_update.py`); if `update_available` or `workspace_outdated`, inform the user and offer update (wizard `-i` if `requires_wizard=true`, choice between all workspaces or single project).
 2. Read `ltm/runtime/last-recall.md` and `ltm/runtime/active-context.json` (or `python ltm/bin/ltm.py files --limit 10` / `sessions --limit 5` / `health`).
 3. Read `docs/README.md` and relevant `docs/` files.
-4. Activate all operational directives (`always fix`, `scripts/backup.py` before edits, no inline scripts/`tmp/`, Secure by Design, Observability, Caveman Mode) and summarize active context, open threads, and next steps. **Mandatory output in caveman `full` (no prose).**
+4. If `team-memory` is configured (`.mcp.json` / `.ai-kit.json`), pull shared team updates (`team_recall` / `ai-kit shared-doc --pull`) and run `python scripts/doc_merge.py --shared` (read-only) to surface colleague updates or conflicts.
+5. Activate all operational directives (`always fix`, `scripts/backup.py` before edits, no inline scripts/`tmp/`, Secure by Design, Observability, Caveman Mode) and summarize active context, open threads, and next steps. **Mandatory output in caveman `full` (no prose).**
 
 ## Session End Workflow ("SESSION END" / "FINE SESSIONE")
 
 When the user says `"SESSION END"` or `"FINE SESSIONE"`, run directly:
 
 1. Read relevant `docs/` files (including `docs/lessons.md` if present).
-2. Identify what was learned/built during the session (procedures, root-cause bugs, workarounds, architectural changes).
-3. Update `docs/` and remove any obsolete or duplicate information.
+2. Identify what was learned/built during the session (procedures, root-cause bugs, workarounds, architectural changes) and present a single pre-classified `[LOCAL]` vs `[SHARED]` list to the user for **one-shot confirmation** before writing to `ltm/` vs promoting to `docs/` / `team-memory` (`ai-kit promote`).
+3. Update `docs/` and remove any obsolete or duplicate information (run `python scripts/doc_merge.py` if multiple authors/sections overlap).
 4. Save an LTM checkpoint and regenerate runtime in `ltm/`.
 5. Review scripts in `tmp/`: promote useful ones to structural scripts in `scripts/` with docs/examples in `docs/` (otherwise remove them).
 6. Check backups older than 7 days (`python scripts/backup.py --check-old --retention-days 7`) and **always ask the user** whether to `--prune` or keep them.

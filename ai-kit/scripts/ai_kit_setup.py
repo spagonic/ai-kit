@@ -29,7 +29,7 @@ from typing import Any
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 RESOURCES = SKILL_ROOT / "resources"
-AI_KIT_VERSION = "1.0.5"
+AI_KIT_VERSION = "1.0.6"
 AI_KIT_CONFIG_FILE = ".ai-kit.json"
 AI_KIT_START = "<!-- AI-KIT:START -->"
 AI_KIT_END = "<!-- AI-KIT:END -->"
@@ -623,7 +623,7 @@ def render_ai_kit_block(cfg: dict[str, Any]) -> str:
                 parts.append(f"{init_idx}. Read `docs/README.md` and relevant `docs/` files.")
                 init_idx += 1
             if cfg.get("enable_team_mcp", False):
-                parts.append(f"{init_idx}. Call `team_recall` on `team-memory-mcp` to read live team decisions, lessons, and handoffs.")
+                parts.append(f"{init_idx}. Pull live shared team updates (`team_recall` on `team-memory-mcp`) and check for doc redundancies/conflicts (`ai-kit doc-merge --shared`).")
                 init_idx += 1
             caveman_note = f" **Mandatory output in caveman `{cfg.get('caveman_level', 'full')}` (no prose).**" if cfg.get("enable_caveman", True) else ""
             parts.append(f"{init_idx}. Activate operational directives (`always fix`, `scripts/backup.py`, `tmp/` scripts, Caveman Mode) and summarize active context, open threads, and next steps.{caveman_note}")
@@ -631,7 +631,7 @@ def render_ai_kit_block(cfg: dict[str, Any]) -> str:
             parts.append("### Session End Workflow (\"SESSION END\" / \"FINE SESSIONE\")")
             parts.append("When the user says `\"SESSION END\"` or `\"FINE SESSIONE\"`, run directly:")
             parts.append("1. Read relevant `docs/` files (`docs/README.md`, `docs/decisions.md`, `docs/lessons.md`, `docs/architecture.md`, `docs/runbook.md`).")
-            parts.append("2. Update `docs/` strictly using existing templates (no scattered files) and remove duplicates/obsolete info.")
+            parts.append("2. Present a single pre-classified `[LOCAL]` vs `[SHARED]` summary of session learnings for one-shot user confirmation, update `docs/` using existing templates, and run `ai-kit doc-merge` if sections overlap.")
             step_idx = 3
             if cfg.get("enable_team_mcp", False):
                 parts.append(f"{step_idx}. Publish live to Git via `team-memory-mcp` (`team_record_decision`, `team_record_lesson`, `team_publish_handoff`).")
@@ -696,7 +696,7 @@ def render_ai_kit_block(cfg: dict[str, Any]) -> str:
             parts.append(f"{init_idx}. Leggi `docs/README.md` e i file `docs/` pertinenti.")
             init_idx += 1
         if cfg.get("enable_team_mcp", False):
-            parts.append(f"{init_idx}. Chiama `team_recall` su `team-memory-mcp` per leggere decisioni, lezioni e handoff live del team.")
+            parts.append(f"{init_idx}. Scarica aggiornamenti live condivisi (`team_recall` su `team-memory-mcp`) e verifica ridondanze/conflitti (`ai-kit doc-merge --shared`).")
             init_idx += 1
         caveman_note = (
             f" **Output obbligatorio in caveman `{cfg.get('caveman_level', 'full')}` (no prosa).**"
@@ -710,7 +710,7 @@ def render_ai_kit_block(cfg: dict[str, Any]) -> str:
         parts.append("### Workflow di fine sessione (\"SESSION END\" / \"FINE SESSIONE\")")
         parts.append("Quando l'utente dice `\"SESSION END\"` o `\"FINE SESSIONE\"`, esegui direttamente:")
         parts.append("1. Leggi i file pertinenti in `docs/` (`docs/README.md`, `docs/decisions.md`, `docs/lessons.md`, `docs/architecture.md`, `docs/runbook.md`).")
-        parts.append("2. Aggiorna `docs/` rispettando **esclusivamente** i template esistenti (senza file sparsi) e rimuovi duplicati/obsoleti.")
+        parts.append("2. Mostra un riepilogo unico pre-classificato `[LOCAL]` vs `[SHARED]` per conferma in blocco, aggiorna `docs/` rispettando i template esistenti ed esegui `ai-kit doc-merge` se ci sono sezioni sovrapposte.")
         step_idx = 3
         if cfg.get("enable_team_mcp", False):
             parts.append(f"{step_idx}. Pubblica live su Git via `team-memory-mcp` (`team_record_decision`, `team_record_lesson`, `team_publish_handoff`).")

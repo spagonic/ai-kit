@@ -798,6 +798,73 @@ class AIKitEnterpriseTests(unittest.TestCase):
             self.assertTrue((ROOT / "install.sh").is_file())
             self.assertTrue((ROOT / "install.ps1").is_file())
 
+    def test_doc_merge_promote_and_author_filter(self) -> None:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import doc_merge  # noqa: WPS433
+
+        with tempfile.TemporaryDirectory() as tmp:
+            proj = Path(tmp) / "proj"
+            docs = proj / "docs"
+            ltm_store = proj / "ltm" / "store"
+            docs.mkdir(parents=True)
+            ltm_store.mkdir(parents=True)
+
+            (docs / "a.md").write_text(
+                "# Doc A\n\n"
+                "## Backup Policy\n"
+                '<!-- ai-kit:author="Alice <alice@example.com>" updated="2026-12-10T10:00:00Z" -->\n'
+                "Always run backup.py before editing any project configuration file.\n\n"
+                "## API Port\n"
+                '<!-- ai-kit:author="Alice <alice@example.com>" updated="2026-12-10T10:00:00Z" -->\n'
+                "Server must listen on port 8080 for local development.\n",
+                encoding="utf-8",
+            )
+            (docs / "b.md").write_text(
+                "# Doc B\n\n"
+                "## Backup Policy\n"
+                '<!-- ai-kit:author="Bob <bob@example.com>" updated="2026-12-11T10:00:00Z" -->\n'
+                "Always run backup.py before editing any project configuration file.\n\n"
+                "## API Port\n"
+                '<!-- ai-kit:author="Bob <bob@example.com>" updated="2026-12-12T10:00:00Z" -->\n'
+                "Server must listen on port 9090 for local development.\n",
+                encoding="utf-8",
+            )
+
+            analysis = doc_merge.analyze_docs(proj, use_git_authors=False)
+            self.assertEqual(analysis["counts"]["IDENTICAL"], 1)
+            self.assertEqual(analysis["counts"]["CONFLICT"], 1)
+
+            applied = doc_merge.apply_identical_merges(proj, analysis)
+            self.assertEqual(applied["merged"], 1)
+            merged_a = (docs / "a.md").read_text(encoding="utf-8")
+            self.assertIn("Alice <alice@example.com>; Bob <bob@example.com>", merged_a)
+
+            # Promote local LTM checkpoint -> docs/decisions.md
+            ckpt = {
+                "id": "chk-001",
+                "summary": "Use stdlib http.server bound to 127.0.0.1 for local Web UIs",
+                "decisions": ["Bind only to loopback 127.0.0.1"],
+            }
+            (ltm_store / "checkpoints.jsonl").write_text(json.dumps(ckpt) + "\n", encoding="utf-8")
+            prom = doc_merge.promote_ltm_to_shared(
+                proj,
+                checkpoint_id="chk-001",
+                target_doc="docs/decisions.md",
+                explicit_author="Alice <alice@example.com>",
+            )
+            self.assertTrue(prom["ok"], prom)
+            dec_text = (docs / "decisions.md").read_text(encoding="utf-8")
+            self.assertIn("Alice <alice@example.com>", dec_text)
+            self.assertIn("Bind only to loopback 127.0.0.1", dec_text)
+
+            # team_web author extraction & filter UI
+            sys.path.insert(0, str(ROOT / "team-memory-mcp"))
+            import team_web  # noqa: WPS433
+
+            collected = team_web.collect_docs(docs)
+            self.assertTrue(any("Alice <alice@example.com>" in d.get("authors", []) for d in collected))
+            self.assertIn('id="authorFilter"', team_web.HTML_TEMPLATE)
+
 
 if __name__ == "__main__":
     unittest.main()

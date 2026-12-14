@@ -106,6 +106,8 @@ Run `ai-kit <command>` from any terminal, or type `/ai-kit <command>` in chat:
 | `ai-kit ci-check` | CI/PR gate (`--strict --policy --scan-secrets`) |
 | `ai-kit secret-scan` | Scan files or `--staged` Git diff for secrets/PII (`secret_guard.py`) |
 | `ai-kit digest` | Print shared team activity digest (`decisions`, `lessons`, `handoffs`) |
+| `ai-kit doc-merge` | Detect redundant/conflicting docs & merge safely (`--shared`, `--apply`) |
+| `ai-kit promote` | Promote local LTM checkpoint/concept to shared docs (`--id`, `--target`) |
 | `ai-kit ltm <args>` | Pass-through to LTM CLI (`health`, `search`, `sessions`, `harmonize`) |
 | `ai-kit mcp-probe` | Probe live MCP servers configured in `.mcp.json` |
 | `ai-kit install-cli` | Install global `ai-kit` terminal shim (`WindowsApps`/`$PROFILE` or `~/.local/bin`) |

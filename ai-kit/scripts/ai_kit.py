@@ -44,6 +44,8 @@ COMMANDS_EN: list[tuple[str, str]] = [
     ("secret-scan", "Scan files or staged Git diff for secrets/PII (secret_guard.py)"),
     ("hooks", "Install/uninstall/check pre-commit & pre-push Git hooks (hooks_mgr.py)"),
     ("digest", "Team shared activity digest on team-memory (team_web.py --digest)"),
+    ("doc-merge", "Detect redundant/conflicting docs & merge safely (doc_merge.py)"),
+    ("promote", "Promote local LTM checkpoint/concept to shared docs (doc_merge.py --promote)"),
     ("ltm", "Pass-through to LTM CLI (health, search, sessions, harmonize, ...)"),
     ("mcp-probe", "Probe configured MCP servers in .mcp.json (mcp_probe.py)"),
     ("install-cli", "Install global `ai-kit` terminal command (Windows/macOS/Linux)"),
@@ -64,6 +66,8 @@ COMMANDS_IT: list[tuple[str, str]] = [
     ("secret-scan", "Scansione segreti/PII su file o staged Git (secret_guard.py)"),
     ("hooks", "Installa/rimuovi/verifica Git hooks pre-commit e pre-push (hooks_mgr.py)"),
     ("digest", "Riepilogo attività team condivisa su team-memory (team_web.py --digest)"),
+    ("doc-merge", "Rileva doc ridondanti/in conflitto e unisce in sicurezza (doc_merge.py)"),
+    ("promote", "Promuove un concetto/checkpoint LTM locale verso doc condivisa (doc_merge.py --promote)"),
     ("ltm", "Passthrough CLI LTM (health, search, sessions, harmonize, ...)"),
     ("mcp-probe", "Testa server MCP configurati in .mcp.json (mcp_probe.py)"),
     ("install-cli", "Installa comando globale `ai-kit` per terminale (Windows/macOS/Linux)"),
@@ -352,6 +356,20 @@ def main(argv: list[str] | None = None) -> int:
     if cmd == "digest":
         team_web = SKILL_ROOT.parent / "team-memory-mcp" / "team_web.py"
         return _run([sys.executable, str(team_web), "--project", str(proj), "--digest", *rest], cwd=proj, lang=lang)
+
+    if cmd == "doc-merge":
+        dm_py = proj / "scripts" / "doc_merge.py"
+        if not dm_py.is_file():
+            dm_py = RESOURCES_DIR / "doc_merge.py"
+        dm_args = list(rest) if "--project" in rest else ["--project", str(proj), *rest]
+        return _run([sys.executable, str(dm_py), *dm_args], cwd=proj, lang=lang)
+
+    if cmd == "promote":
+        dm_py = proj / "scripts" / "doc_merge.py"
+        if not dm_py.is_file():
+            dm_py = RESOURCES_DIR / "doc_merge.py"
+        pm_args = ["--promote", *(list(rest) if "--project" in rest else ["--project", str(proj), *rest])]
+        return _run([sys.executable, str(dm_py), *pm_args], cwd=proj, lang=lang)
 
     if cmd == "ltm":
         ltm_py = proj / "ltm" / "bin" / "ltm.py"

@@ -123,6 +123,8 @@ python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py" help
 | `/ai-kit ci-check` | Gate CI/PR (`--strict --policy --scan-secrets`) |
 | `/ai-kit secret-scan` | Scansiona file o `--staged` Git per segreti/PII (`secret_guard.py`) |
 | `/ai-kit digest` | Riepilogo attività team condivisa (`decisions`, `lessons`, `handoffs`) |
+| `/ai-kit doc-merge` | Rileva doc ridondanti/in conflitto e unisce in sicurezza (`--shared`, `--apply`) |
+| `/ai-kit promote` | Promuove un concetto/checkpoint LTM locale verso doc condivisa (`--id`, `--target`) |
 | `/ai-kit ltm <args>` | Passthrough CLI LTM (`health`, `search`, `sessions`, `harmonize`) |
 | `/ai-kit mcp-probe` | Test live dei server MCP in `.mcp.json` |
 | `/ai-kit install-cli` | Registra il comando globale `ai-kit` nel terminale (`$PROFILE` / `~/.local/bin`) |

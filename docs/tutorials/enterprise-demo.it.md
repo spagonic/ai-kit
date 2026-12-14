@@ -59,11 +59,13 @@ Tutte e 4 le Web UI girano in locale su `127.0.0.1` (zero dipendenze esterne) e 
 
 ### 2. Shared Team Docs (`ai-kit shared-doc`)
 ![Shared Team Docs](../assets/ui-shared-doc.png)
-- **Cosa puoi fare**: cercare nella documentazione condivisa (`decisions.md`, `architecture.md`, `lessons.md`, `handoffs/`), filtrare per **Progetto** e **Cartella**, leggere i file e aggiornare dal repo team con **Sync Git (Pull)**.
+- **Cosa puoi fare**: cercare nella documentazione condivisa (`decisions.md`, `architecture.md`, `lessons.md`, `handoffs/`), filtrare per **Progetto**, **Cartella** e **Account Git**, leggere i file con autore visibile e aggiornare dal repo team con **Sync Git (Pull)**.
 - **Come**:
   ```bash
-  ai-kit shared-doc                   # Avvia Web UI documentazione condivisa
+  ai-kit shared-doc                   # Avvia Web UI documentazione condivisa (con filtro Account)
   ai-kit shared-doc --pull            # Esegue git pull prima di aprire la UI
+  ai-kit doc-merge --shared           # Rileva sezioni ridondanti o in conflitto tra autori
+  ai-kit promote --id <chk-id>        # Promuove concetto LTM locale verso doc condivisa
   ai-kit digest                       # Riepilogo attività team da terminale
   ```
 

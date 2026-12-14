@@ -19,6 +19,7 @@ import http.server
 import json
 import locale
 import os
+import re
 import subprocess
 import sys
 import urllib.parse
@@ -144,6 +145,33 @@ def sync_repo(cfg: dict[str, str]) -> dict[str, Any]:
         os.environ.update(old_env)
 
 
+def _extract_authors(content: str, file_path: Path, docs_root: Path) -> list[str]:
+    authors: list[str] = []
+    for m in re.finditer(r'<!--\s*ai-kit:author="([^"]+)"', content):
+        for part in m.group(1).split(";"):
+            p = part.strip()
+            if p and p not in authors:
+                authors.append(p)
+    for m in re.finditer(r"^\s*[-*]?\s*\*\*(?:Author|Autore)\*\*:\s*(.+)$", content, re.MULTILINE):
+        p = m.group(1).strip()
+        if p and p not in authors:
+            authors.append(p)
+    if not authors:
+        try:
+            res = subprocess.run(
+                ["git", "log", "-1", "--format=%an <%ae>", "--", str(file_path)],
+                cwd=str(docs_root),
+                capture_output=True,
+                text=True,
+                timeout=4,
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                authors.append(res.stdout.strip())
+        except Exception:
+            pass
+    return authors or ["unknown"]
+
+
 def collect_docs(docs_root: Path | None) -> list[dict[str, Any]]:
     if not docs_root or not docs_root.is_dir():
         return []
@@ -157,11 +185,13 @@ def collect_docs(docs_root: Path | None) -> list[dict[str, Any]]:
             mtime = f.stat().st_mtime
         except OSError:
             continue
+        authors = _extract_authors(content, f, docs_root)
         docs.append({
             "path": rel,
             "size": len(content.encode("utf-8")),
             "lines": len(content.splitlines()),
             "mtime": mtime,
+            "authors": authors,
             "content": content,
         })
     return docs
@@ -221,6 +251,7 @@ HTML_TEMPLATE = r"""<!doctype html>
       <input id="q" type="text" placeholder="Cerca nei file condivisi..." />
       <select id="projectFilter"><option value="all">All projects</option></select>
       <select id="folderFilter"><option value="all">All folders</option></select>
+      <select id="authorFilter"><option value="all">All accounts</option></select>
     </div>
     <div id="list"></div>
   </aside>
@@ -252,29 +283,41 @@ function populateFolders() {
   const lbl = LANG === 'it' ? 'Tutte le cartelle' : 'All folders';
   sel.innerHTML = `<option value="all">${esc(lbl)}</option>` + folders.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
   sel.value = folders.includes(prev) ? prev : 'all';
+
+  const aSel = document.getElementById('authorFilter');
+  const aPrev = aSel.value || 'all';
+  const authors = Array.from(new Set(DOCS.flatMap(d => d.authors || ['unknown']))).sort();
+  const aLbl = LANG === 'it' ? 'Tutti gli account' : 'All accounts';
+  aSel.innerHTML = `<option value="all">${esc(aLbl)}</option>` + authors.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('');
+  aSel.value = authors.includes(aPrev) ? aPrev : 'all';
 }
 function render() {
   document.getElementById('meta').textContent = `${DOCS.length} file · branch ${INFO.branch || 'main'} · ${INFO.docs_root || 'non configurato'}`;
   const q = document.getElementById('q').value.trim().toLowerCase();
   const pr = document.getElementById('projectFilter').value;
   const fld = document.getElementById('folderFilter').value;
+  const auth = document.getElementById('authorFilter').value;
   const filtered = DOCS.filter(d => {
     const dp = d.project || INFO.project_name || INFO.branch || 'default';
     if (pr !== 'all' && dp !== pr) return false;
     const df = d.path.includes('/') ? d.path.split('/')[0] : '(root)';
     if (fld !== 'all' && df !== fld) return false;
-    return !q || d.path.toLowerCase().includes(q) || d.content.toLowerCase().includes(q);
+    const dAuths = d.authors || ['unknown'];
+    if (auth !== 'all' && !dAuths.includes(auth)) return false;
+    return !q || d.path.toLowerCase().includes(q) || d.content.toLowerCase().includes(q) || dAuths.some(a => a.toLowerCase().includes(q));
   });
   CURRENT_DOCS = filtered;
   const list = document.getElementById('list');
   list.innerHTML = filtered.map((d, i) => {
     const cls = d.path === ACTIVE ? 'doc-item active' : 'doc-item';
-    return `<div class="${cls}" onclick="selectDoc(${i})"><div>${esc(d.path)}</div><div class="doc-sub">${d.lines} righe · ${d.size} B</div></div>`;
+    const aText = (d.authors || []).join(', ');
+    return `<div class="${cls}" onclick="selectDoc(${i})"><div>${esc(d.path)}</div><div class="doc-sub">${d.lines} righe · ${d.size} B · ${esc(aText)}</div></div>`;
   }).join('') || '<div class="empty">Nessun documento trovato.</div>';
   const cur = filtered.find(d => d.path === ACTIVE) || filtered[0];
   if (cur) {
     ACTIVE = cur.path;
-    document.getElementById('viewer').innerHTML = `<h2>${esc(cur.path)}</h2><pre>${esc(cur.content)}</pre>`;
+    const curAuth = (cur.authors || []).join(', ');
+    document.getElementById('viewer').innerHTML = `<h2>${esc(cur.path)}</h2><div class="meta" style="margin-bottom:10px">Account: ${esc(curAuth)}</div><pre>${esc(cur.content)}</pre>`;
   } else {
     document.getElementById('viewer').innerHTML = '<div class="empty">Nessun documento disponibile.</div>';
   }
@@ -293,6 +336,7 @@ async function pullRepo() {
 document.getElementById('q').addEventListener('input', render);
 document.getElementById('projectFilter').addEventListener('change', render);
 document.getElementById('folderFilter').addEventListener('change', render);
+document.getElementById('authorFilter').addEventListener('change', render);
 populateFolders();
 render();
 </script>

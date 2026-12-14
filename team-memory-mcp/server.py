@@ -105,8 +105,13 @@ class GitMemoryBackend:
             return self._explicit_author
         if self.cache_dir.exists():
             res = self._run_git("config", "user.name", check=False)
-            if res.returncode == 0 and res.stdout.strip():
-                return res.stdout.strip()
+            email_res = self._run_git("config", "user.email", check=False)
+            name = res.stdout.strip() if res.returncode == 0 else ""
+            email = email_res.stdout.strip() if email_res.returncode == 0 else ""
+            if name and email:
+                return f"{name} <{email}>"
+            if name:
+                return name
         return os.environ.get("USERNAME") or os.environ.get("USER") or "team-member"
 
     def _ensure_git_identity(self) -> None:
@@ -355,6 +360,7 @@ class GitMemoryBackend:
         index_row = f"| {adr_id} | {date_s} | {auth} | {status} | {safe_title} |"
         entry = (
             f"\n### {adr_id}: {safe_title}\n"
+            f'<!-- ai-kit:author="{auth}" updated="{date_s}" -->\n'
             f"- **Data**: {date_s}\n"
             f"- **Autore**: {auth}\n"
             f"- **Stato**: {status}\n"
@@ -397,6 +403,7 @@ class GitMemoryBackend:
         safe_title = redact_secrets(title.strip())
         entry = (
             f"\n### [{date_s}] {safe_title}\n"
+            f'<!-- ai-kit:author="{auth}" updated="{date_s}" -->\n'
             f"- **Autore**: {auth}\n"
             f"- **Area**: {redact_secrets(area.strip())}\n"
             f"- **Sintomo**: {redact_secrets(symptom.strip())}\n"

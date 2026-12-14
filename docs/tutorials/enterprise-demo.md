@@ -59,11 +59,13 @@ All 4 local Web UIs bind strictly to `127.0.0.1` (zero external deps) and share 
 
 ### 2. Shared Team Docs (`ai-kit shared-doc`)
 ![Shared Team Docs](../assets/ui-shared-doc.png)
-- **What you can do**: search shared Markdown docs (`decisions.md`, `architecture.md`, `lessons.md`, `handoffs/`), filter by **Project** and **Folder**, preview content, and pull latest team commits via **Sync Git (Pull)**.
+- **What you can do**: search shared Markdown docs (`decisions.md`, `architecture.md`, `lessons.md`, `handoffs/`), filter by **Project**, **Folder**, and **Git Account**, preview content with author attribution, and pull latest team commits via **Sync Git (Pull)**.
 - **How**:
   ```bash
-  ai-kit shared-doc                   # Launch Team Docs Web UI
+  ai-kit shared-doc                   # Launch Team Docs Web UI (with Account filter)
   ai-kit shared-doc --pull            # Pull latest Git commits before opening
+  ai-kit doc-merge --shared           # Detect redundant or conflicting sections across authors
+  ai-kit promote --id <chk-id>        # Promote local LTM concept to shared docs/
   ai-kit digest                       # Print recent team activity in terminal
   ```
 
