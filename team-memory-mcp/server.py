@@ -21,7 +21,8 @@ from pathlib import Path
 from typing import Any
 
 PROTOCOL_VERSION = "2024-11-05"
-SERVER_INFO = {"name": "ai-kit-team-memory", "version": "1.0.0"}
+SUPPORTED_PROTOCOLS = ("2026-07-28", "2025-11-25", "2024-11-05")
+SERVER_INFO = {"name": "ai-kit-team-memory", "version": "1.1.0"}
 
 SECRET_PATTERNS = [
     re.compile(r"sk_(?:live|test)_[A-Za-z0-9]{10,}"),
@@ -606,23 +607,46 @@ class MCPServer:
     def __init__(self, backend_factory) -> None:
         self.backend_factory = backend_factory
 
+    @staticmethod
+    def _negotiate_protocol(params: dict[str, Any], default: str = PROTOCOL_VERSION) -> str:
+        meta = params.get("_meta") if isinstance(params.get("_meta"), dict) else {}
+        requested = params.get("protocolVersion") or meta.get("protocolVersion") or ""
+        if requested in SUPPORTED_PROTOCOLS:
+            return str(requested)
+        return requested or default
+
     def handle_request(self, req: dict[str, Any]) -> dict[str, Any] | None:
         method = req.get("method")
         req_id = req.get("id")
         params = req.get("params") or {}
+        meta = params.get("_meta") if isinstance(params.get("_meta"), dict) else {}
 
         # Notifications have no id and require no response
         if req_id is None:
             return None
 
+        if method == "server/discover":
+            nego = self._negotiate_protocol(params, default=SUPPORTED_PROTOCOLS[0])
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "protocolVersion": nego,
+                    "protocolVersions": list(SUPPORTED_PROTOCOLS),
+                    "stateless": True,
+                    "capabilities": {"tools": {"listChanged": False, "caching": True}},
+                    "serverInfo": SERVER_INFO,
+                },
+            }
+
         if method == "initialize":
-            client_proto = params.get("protocolVersion") or PROTOCOL_VERSION
+            client_proto = self._negotiate_protocol(params, default=PROTOCOL_VERSION)
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
                 "result": {
                     "protocolVersion": client_proto,
-                    "capabilities": {"tools": {"listChanged": False}},
+                    "capabilities": {"tools": {"listChanged": False, "caching": True}},
                     "serverInfo": SERVER_INFO,
                 },
             }
@@ -631,20 +655,26 @@ class MCPServer:
             return {"jsonrpc": "2.0", "id": req_id, "result": {}}
 
         if method == "tools/list":
-            return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
+            res: dict[str, Any] = {"tools": TOOLS, "ttlMs": 300000}
+            if meta.get("protocolVersion"):
+                res["_meta"] = {"protocolVersion": self._negotiate_protocol(params)}
+            return {"jsonrpc": "2.0", "id": req_id, "result": res}
 
         if method == "tools/call":
             name = params.get("name")
             args = params.get("arguments") or {}
             try:
                 result = self._dispatch_tool(name, args)
+                res_obj: dict[str, Any] = {
+                    "content": [{"type": "text", "text": json.dumps(result, indent=2, ensure_ascii=False)}],
+                    "isError": False,
+                }
+                if meta.get("protocolVersion"):
+                    res_obj["_meta"] = {"protocolVersion": self._negotiate_protocol(params)}
                 return {
                     "jsonrpc": "2.0",
                     "id": req_id,
-                    "result": {
-                        "content": [{"type": "text", "text": json.dumps(result, indent=2, ensure_ascii=False)}],
-                        "isError": False,
-                    },
+                    "result": res_obj,
                 }
             except Exception as exc:
                 return {

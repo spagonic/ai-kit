@@ -865,6 +865,34 @@ class AIKitEnterpriseTests(unittest.TestCase):
             self.assertTrue(any("Alice <alice@example.com>" in d.get("authors", []) for d in collected))
             self.assertIn('id="authorFilter"', team_web.HTML_TEMPLATE)
 
+    def test_mcp_2_0_level1_stateless_and_discover(self) -> None:
+        sys.path.insert(0, str(ROOT / "team-memory-mcp"))
+        import server as tm_server  # noqa: WPS433
+
+        srv = tm_server.MCPServer(lambda: None)
+
+        # 1. MCP 2.0 server/discover without prior initialize
+        disc = srv.handle_request({"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": {}})
+        self.assertIsNotNone(disc)
+        self.assertTrue(disc["result"]["stateless"])
+        self.assertIn("2026-07-28", disc["result"]["protocolVersions"])
+        self.assertEqual(disc["result"]["protocolVersion"], "2026-07-28")
+
+        # 2. Stateless tools/list with _meta.protocolVersion and ttlMs caching hint
+        tlist = srv.handle_request({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "tools/list",
+            "params": {"_meta": {"protocolVersion": "2026-07-28"}},
+        })
+        self.assertEqual(tlist["result"]["ttlMs"], 300000)
+        self.assertEqual(tlist["result"]["_meta"]["protocolVersion"], "2026-07-28")
+        self.assertGreaterEqual(len(tlist["result"]["tools"]), 6)
+
+        # 3. Backward-compatible initialize (2024-11-05)
+        init = srv.handle_request({"jsonrpc": "2.0", "id": 3, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}})
+        self.assertEqual(init["result"]["protocolVersion"], "2024-11-05")
+
 
 if __name__ == "__main__":
     unittest.main()

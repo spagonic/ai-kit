@@ -1,6 +1,7 @@
 # Team Memory MCP Server (`team-memory-mcp`)
 
 Zero-dependency (`stdlib-only`) **stdio MCP** server that shares team knowledge **live on Git** without branch conflicts or dependency on IDE plugins.
+Supports both **MCP `2024-11-05`** (`initialize` handshake) and **MCP 2.0 `2026-07-28`** Level-1 stateless features (`server/discover`, `_meta.protocolVersion` negotiation, and `ttlMs` caching hints on `tools/list`).
 
 ## Why a Separate Repo or Dedicated Branch
 
