@@ -85,11 +85,11 @@ Esegui lo script di verifica incluso nel pacchetto (aggiungi `--with-mcp` per te
 
 - **Windows (PowerShell)**:
   ```powershell
-  python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\check_install.py" --with-mcp
+  python "$env:USERPROFILE\.agents\skills\harnkit\scripts\check_install.py" --with-mcp
   ```
 - **Linux / macOS**:
   ```bash
-  python "$HOME/.agents/skills/ai-kit/scripts/check_install.py" --with-mcp
+  python "$HOME/.agents/skills/harnkit/scripts/check_install.py" --with-mcp
   ```
 
 Risultato atteso: `Result: PASS`.
@@ -102,11 +102,11 @@ Esegui il wizard interattivo (salva le scelte in `.ai-kit.json`, supporta `--yes
 
 - **Windows (PowerShell)**:
   ```powershell
-  python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit_setup.py" "<PERCORSO_PROGETTO>"
+  python "$env:USERPROFILE\.agents\skills\harnkit\scripts\ai_kit_setup.py" "<PERCORSO_PROGETTO>"
   ```
 - **Linux / macOS**:
   ```bash
-  python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PERCORSO_PROGETTO>"
+  python "$HOME/.agents/skills/harnkit/scripts/ai_kit_setup.py" "<PERCORSO_PROGETTO>"
   ```
 
 ### Guida ai campi del wizard (esempi pratici)
@@ -141,10 +141,10 @@ Esegui il wizard interattivo (salva le scelte in `.ai-kit.json`, supporta `--yes
 ## Fase 6 — Verifica il progetto configurato (anche `--strict` per anti-divergenza)
 
 ```bash
-python "$HOME/.agents/skills/ai-kit/scripts/check_install.py" --project "<PERCORSO_PROGETTO>" --strict
+python "$HOME/.agents/skills/harnkit/scripts/check_install.py" --project "<PERCORSO_PROGETTO>" --strict
 ```
 
-*(Su Windows PowerShell usa `$env:USERPROFILE\.agents\skills\ai-kit\scripts\check_install.py`.)*
+*(Su Windows PowerShell usa `$env:USERPROFILE\.agents\skills\harnkit\scripts\check_install.py`.)*
 
 Controlla automaticamente `AGENTS.md`, `scripts/backup.py` (`--check-old`), `.gitignore`, `docs/`, `ltm.py health`/`validate`/`selftest`, `.mcp.json`, `.vscode/mcp.json` (se `copilot`), `scripts/git_credential_gh_user.py` (se `team_memory_gh_user`) e l'allineamento SHA-256 (`project_drift`).
 
@@ -174,13 +174,13 @@ Opzioni CLI: `--team-git-url`, `--team-branch`, `--team-subdir`, `--author`, `--
 
 ```bash
 # 1. Controlla se esiste una nuova versione su GitHub (spagonic/harnkit):
-python "$HOME/.agents/skills/ai-kit/scripts/self_update.py" --check
+python "$HOME/.agents/skills/harnkit/scripts/self_update.py" --check
 
 # 2. Aggiorna le skill globali e riallinea eventuali progetti esistenti:
-python "$HOME/.agents/skills/ai-kit/scripts/self_update.py" --apply --scan-dir "<CARTELLA_PROGETTI>"
+python "$HOME/.agents/skills/harnkit/scripts/self_update.py" --apply --scan-dir "<CARTELLA_PROGETTI>"
 ```
 
-*(Su Windows PowerShell usa `$env:USERPROFILE\.agents\skills\ai-kit\scripts\self_update.py`. Per repo privati passa `--token` o `GITHUB_TOKEN`.)*
+*(Su Windows PowerShell usa `$env:USERPROFILE\.agents\skills\harnkit\scripts\self_update.py`. Per repo privati passa `--token` o `GITHUB_TOKEN`.)*
 
 ---
 

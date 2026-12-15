@@ -28,16 +28,16 @@ Run the interactive, re-runnable setup wizard (persists choices in `.ai-kit.json
 
 ```bash
 # Interactive wizard (asks all questions, loads .ai-kit.json defaults on re-run):
-python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>"
+python "$HOME/.agents/skills/harnkit/scripts/ai_kit_setup.py" "<PROJECT_PATH>"
 
 # Non-interactive preview / apply / team rollout:
-python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --yes --dry-run
-python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --yes --team-git-url "<GIT_URL>"
+python "$HOME/.agents/skills/harnkit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --yes --dry-run
+python "$HOME/.agents/skills/harnkit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --yes --team-git-url "<GIT_URL>"
 # Multi-account gh (no `gh auth switch`), same repo on dedicated branch:
-python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --yes --team-git-url "https://<user>@github.com/<org>/<repo>.git" --team-branch team-memory --team-subdir docs --team-gh-user <user> --team-git-email "<id>+<user>@users.noreply.github.com"
+python "$HOME/.agents/skills/harnkit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --yes --team-git-url "https://<user>@github.com/<org>/<repo>.git" --team-branch team-memory --team-subdir docs --team-gh-user <user> --team-git-email "<id>+<user>@users.noreply.github.com"
 ```
 
-*(On Windows PowerShell use `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit_setup.py`.)*
+*(On Windows PowerShell use `$env:USERPROFILE\.agents\skills\harnkit\scripts\ai_kit_setup.py`.)*
 
 ### What the script does
 1. Creates a pre-migration backup in `.ai-kit-backup/<YYYYMMDD-HHMMSS>/` (gitignored) of all existing configs, `.kiro/`, `docs/`, and `ltm/store/` before touching anything.
@@ -57,7 +57,7 @@ python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PROJECT_PATH>" --
 Inside `<PROJECT_PATH>`:
 
 ```bash
-python "$HOME/.agents/skills/ai-kit/scripts/check_install.py" --project "<PROJECT_PATH>" --strict
+python "$HOME/.agents/skills/harnkit/scripts/check_install.py" --project "<PROJECT_PATH>" --strict
 ```
 
 Expected: `Result: PASS` (`"overall": "healthy"`, `"valid": true`, `"project_drift": in sync`).
