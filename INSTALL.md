@@ -2,7 +2,7 @@
 
 > **Language:** English | [Italiano](INSTALL.it.md)
 
-Operational guide to install **HARNKIT** (`ai-kit` + `caveman` + `team-memory-mcp`) from `dist/ai-kit.zip` or this Git repository on **Windows, macOS, or Linux**.
+Operational guide to install **HARNKIT** (`harnkit` + `caveman` + `team-memory-mcp`) from `dist/harnkit.zip` or this Git repository on **Windows, macOS, or Linux**.
 
 ---
 
@@ -30,17 +30,17 @@ git clone https://github.com/spagonic/harnkit.git
 cd harnkit
 ```
 
-### Option 2 — From Release ZIP (`ai-kit.zip`)
+### Option 2 — From Release ZIP (`harnkit.zip`)
 Download `harnkit.zip` from [GitHub Releases](https://github.com/spagonic/harnkit/releases) and extract it:
 - **Windows (PowerShell)**:
   ```powershell
-  Expand-Archive -Path ".\ai-kit.zip" -DestinationPath "C:\temp\ai-kit-dist" -Force
-  cd C:\temp\ai-kit-dist
+  Expand-Archive -Path ".\harnkit.zip" -DestinationPath "C:\temp\harnkit-dist" -Force
+  cd C:\temp\harnkit-dist
   ```
 - **Linux / macOS**:
   ```bash
-  unzip -o ./ai-kit.zip -d ~/ai-kit-dist
-  cd ~/ai-kit-dist
+  unzip -o ./harnkit.zip -d ~/harnkit-dist
+  cd ~/harnkit-dist
   ```
 
 ---
@@ -50,14 +50,15 @@ Download `harnkit.zip` from [GitHub Releases](https://github.com/spagonic/harnki
 - **Windows (PowerShell)**:
   ```powershell
   New-Item -ItemType Directory -Force "$env:USERPROFILE\.agents\skills" | Out-Null
-  Copy-Item -Recurse -Force ".\ai-kit" "$env:USERPROFILE\.agents\skills\ai-kit"
+  Copy-Item -Recurse -Force ".\ai-kit" "$env:USERPROFILE\.agents\skills\harnkit"
   Copy-Item -Recurse -Force ".\caveman" "$env:USERPROFILE\.agents\skills\caveman"
   Copy-Item -Recurse -Force ".\team-memory-mcp" "$env:USERPROFILE\.agents\skills\team-memory-mcp"
   ```
 - **Linux / macOS**:
   ```bash
   mkdir -p "$HOME/.agents/skills"
-  cp -r ./ai-kit ./caveman ./team-memory-mcp "$HOME/.agents/skills/"
+  cp -r ./ai-kit "$HOME/.agents/skills/harnkit"
+  cp -r ./caveman ./team-memory-mcp "$HOME/.agents/skills/"
   ```
 
 ### Install Global `harnkit` Terminal Command & Verify *(also installs `ai-kit` compatibility alias)*

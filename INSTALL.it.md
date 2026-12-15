@@ -2,7 +2,7 @@
 
 > **Lingua:** [English](INSTALL.md) | Italiano
 
-Guida operativa per installare **HARNKIT** (`ai-kit` + `caveman` + `team-memory-mcp`) partendo dal pacchetto distribuito `dist/ai-kit.zip` o da questo repository Git.
+Guida operativa per installare **HARNKIT** (`harnkit` + `caveman` + `team-memory-mcp`) partendo dal pacchetto distribuito `dist/harnkit.zip` o da questo repository Git.
 
 ---
 
@@ -31,40 +31,40 @@ git clone https://github.com/spagonic/harnkit.git
 cd harnkit
 ```
 
-### Opzione 2 — Da pacchetto `ai-kit.zip`
+### Opzione 2 — Da pacchetto `harnkit.zip`
 
-Estrai `ai-kit.zip` in una cartella locale (es. `C:\temp\ai-kit-dist` su Windows o `~/ai-kit-dist` su Linux/macOS):
+Estrai `harnkit.zip` in una cartella locale (es. `C:\temp\harnkit-dist` su Windows o `~/harnkit-dist` su Linux/macOS):
 
 - **Windows (PowerShell)**:
   ```powershell
-  Expand-Archive -Path ".\ai-kit.zip" -DestinationPath "C:\temp\ai-kit-dist" -Force
-  cd C:\temp\ai-kit-dist
+  Expand-Archive -Path ".\harnkit.zip" -DestinationPath "C:\temp\harnkit-dist" -Force
+  cd C:\temp\harnkit-dist
   ```
 - **Linux / macOS**:
   ```bash
-  unzip -q ai-kit.zip -d ~/ai-kit-dist
-  cd ~/ai-kit-dist
+  unzip -q harnkit.zip -d ~/harnkit-dist
+  cd ~/harnkit-dist
   ```
 
-> **Importante**: i comandi della Fase 3 devono essere eseguiti **dentro** la cartella `ai-kit` (o `ai-kit-dist`), dove sono presenti le sottocartelle `ai-kit\`, `caveman\` e `team-memory-mcp\`.
+> **Importante**: i comandi della Fase 3 devono essere eseguiti **dentro** la cartella `harnkit` (o `harnkit-dist`), dove sono presenti le sottocartelle `ai-kit\`, `caveman\` e `team-memory-mcp\`.
 
 ---
 
-## Fase 3 — Installa le skill globali (`ai-kit` + `caveman`)
+## Fase 3 — Installa le skill globali (`harnkit` + `caveman` + `team-memory-mcp`)
 
 ### Opzione A — Installazione globale (consigliata, valida per tutti i progetti)
 
 - **Windows (PowerShell)**:
   ```powershell
   New-Item -ItemType Directory -Force "$env:USERPROFILE\.agents\skills" | Out-Null
-  Copy-Item -Recurse -Force ".\ai-kit" "$env:USERPROFILE\.agents\skills\ai-kit"
+  Copy-Item -Recurse -Force ".\ai-kit" "$env:USERPROFILE\.agents\skills\harnkit"
   Copy-Item -Recurse -Force ".\caveman" "$env:USERPROFILE\.agents\skills\caveman"
   Copy-Item -Recurse -Force ".\team-memory-mcp" "$env:USERPROFILE\.agents\skills\team-memory-mcp"
   ```
 - **Linux / macOS**:
   ```bash
   mkdir -p ~/.agents/skills
-  cp -r ./ai-kit ~/.agents/skills/ai-kit
+  cp -r ./ai-kit ~/.agents/skills/harnkit
   cp -r ./caveman ~/.agents/skills/caveman
   cp -r ./team-memory-mcp ~/.agents/skills/team-memory-mcp
   ```
