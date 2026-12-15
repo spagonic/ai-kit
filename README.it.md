@@ -32,7 +32,7 @@ Guida passo-passo e storyboard completo: [docs/tutorials/enterprise-demo.it.md](
 
 ### Installazione manuale
 
-1. **Scarica HARNKIT ed entra nella cartella**: clona questo repository oppure estrai `dist/ai-kit.zip`:
+1. **Scarica HARNKIT ed entra nella cartella**: clona questo repository oppure estrai `dist/harnkit.zip`:
    - **Da Git (PowerShell / Bash)**:
      ```bash
      git clone https://github.com/spagonic/harnkit.git
@@ -57,11 +57,11 @@ Guida passo-passo e storyboard completo: [docs/tutorials/enterprise-demo.it.md](
 3. **Verifica che tutto sia installato correttamente**:
    - **Windows (PowerShell)**:
      ```powershell
-     python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\check_install.py" --with-mcp
+     python "$env:USERPROFILE\.agents\skills\harnkit\scripts\check_install.py" --with-mcp
      ```
    - **Linux / macOS**:
      ```bash
-     python "$HOME/.agents/skills/ai-kit/scripts/check_install.py" --with-mcp
+     python "$HOME/.agents/skills/harnkit/scripts/check_install.py" --with-mcp
      ```
 
 Per tutti i dettagli (inclusa l'installazione locale a un singolo progetto), vedi [INSTALL.md](INSTALL.md).
@@ -73,11 +73,11 @@ Per tutti i dettagli (inclusa l'installazione locale a un singolo progetto), ved
 1. **Esegui il wizard interattivo** sul progetto target (salva le scelte in `.ai-kit.json`, supporta `--yes`, `--dry-run` e `--team-git-url` per rollout aziendali):
    - **Windows (PowerShell)**:
      ```powershell
-     python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit_setup.py" "<PERCORSO_PROGETTO>"
+     python "$env:USERPROFILE\.agents\skills\harnkit\scripts\ai_kit_setup.py" "<PERCORSO_PROGETTO>"
      ```
    - **Linux / macOS**:
      ```bash
-     python "$HOME/.agents/skills/ai-kit/scripts/ai_kit_setup.py" "<PERCORSO_PROGETTO>"
+     python "$HOME/.agents/skills/harnkit/scripts/ai_kit_setup.py" "<PERCORSO_PROGETTO>"
      ```
    > **Esempi rapidi per i prompt del wizard**:
    > - **Autore**: tuo nome/handle (es. `mrossi`, oppure `Invio` per default OS).
@@ -85,11 +85,11 @@ Per tutti i dettagli (inclusa l'installazione locale a un singolo progetto), ved
 2. **Verifica conformità & anti-divergenza (`--strict`)**:
    - **Windows (PowerShell)**:
      ```powershell
-     python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\check_install.py" --project "<PERCORSO_PROGETTO>" --strict
+     python "$env:USERPROFILE\.agents\skills\harnkit\scripts\check_install.py" --project "<PERCORSO_PROGETTO>" --strict
      ```
    - **Linux / macOS**:
      ```bash
-     python "$HOME/.agents/skills/ai-kit/scripts/check_install.py" --project "<PERCORSO_PROGETTO>" --strict
+     python "$HOME/.agents/skills/harnkit/scripts/check_install.py" --project "<PERCORSO_PROGETTO>" --strict
      ```
 3. *(Opzionale per team live)* Configura `team-memory-mcp/server.py` nel tuo client MCP puntando `TEAM_MEMORY_GIT_URL` al repository Git condiviso del team (vedi [team-memory-mcp/README.md](team-memory-mcp/README.md)).
 
@@ -103,10 +103,10 @@ Puoi scrivere `/harnkit <comando>` direttamente in chat con l'AI agent (oppure e
 
 ```bash
 # Linux / macOS:
-python3 "$HOME/.agents/skills/ai-kit/scripts/ai_kit.py" help
+python3 "$HOME/.agents/skills/harnkit/scripts/ai_kit.py" help
 
 # Windows PowerShell:
-python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py" help
+python "$env:USERPROFILE\.agents\skills\harnkit\scripts\ai_kit.py" help
 ```
 
 | Comando | Cosa fa |
@@ -131,7 +131,7 @@ python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py" help
 | `/harnkit mcp-probe` | Test live dei server MCP in `.mcp.json` |
 | `/harnkit install-cli` | Registra il comando globale `harnkit` nel terminale (`$PROFILE` / `~/.local/bin`) |
 
-> **Uso da terminale senza path completo**: esegui una volta `python "$HOME/.agents/skills/ai-kit/scripts/ai_kit.py" install-cli` (su Windows `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py`), poi riapri il terminale e usa direttamente `harnkit <comando>` (es. `harnkit help`, `harnkit backup`, `harnkit local-doc`).
+> **Uso da terminale senza path completo**: esegui una volta `python "$HOME/.agents/skills/harnkit/scripts/ai_kit.py" install-cli` (su Windows `$env:USERPROFILE\.agents\skills\harnkit\scripts\ai_kit.py`), poi riapri il terminale e usa direttamente `harnkit <comando>` (es. `harnkit help`, `harnkit backup`, `harnkit local-doc`).
 
 > **Nota sugli slash command in chat**: in Claude Code `/harnkit` / `/ai-kit` è registrato automaticamente anche in `.claude/commands/ai-kit.md`; negli altri harness (Antigravity, Copilot, Cursor, Codex) l'agente riconosce `/harnkit <comando>` tramite `AGENTS.md` e `ai-kit/SKILL.md` (anche se non compare nel menu `/` nativo dell'IDE).
 
@@ -234,11 +234,11 @@ AI-KIT/
 ### Aggiornamento automatico del kit (da GitHub pubblico)
 ```bash
 # Controlla se ci sono aggiornamenti su GitHub (spagonic/harnkit):
-python "$HOME/.agents/skills/ai-kit/scripts/self_update.py" --check
+python "$HOME/.agents/skills/harnkit/scripts/self_update.py" --check
 
 # Scarica e aggiorna le skill globali + riallinea tutti i progetti in una cartella:
 # (Linux/macOS: ~/projects — Windows: C:\temp)
-python3 "$HOME/.agents/skills/ai-kit/scripts/self_update.py" --apply --scan-dir "$HOME/projects"
+python3 "$HOME/.agents/skills/harnkit/scripts/self_update.py" --apply --scan-dir "$HOME/projects"
 ```
 
 ### Rebuild, verifica e distribuzione

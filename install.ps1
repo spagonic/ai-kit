@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-One-line AI-KIT installer for Windows PowerShell:
+One-line HARNKIT (formerly AI-KIT) installer for Windows PowerShell:
   irm https://raw.githubusercontent.com/spagonic/harnkit/main/install.ps1 | iex
 #>
 $ErrorActionPreference = 'Stop'
@@ -22,7 +22,7 @@ New-Item -ItemType Directory -Path $TmpDir -Force | Out-Null
 try {
     $ZipPath = Join-Path $TmpDir 'ai-kit.zip'
     $ExtractDir = Join-Path $TmpDir 'extracted'
-    Write-Host "[INFO] Downloading AI-KIT from $ZipUrl..."
+    Write-Host "[INFO] Downloading HARNKIT from $ZipUrl..."
     Invoke-WebRequest -Uri $ZipUrl -OutFile $ZipPath -UseBasicParsing
 
     Expand-Archive -Path $ZipPath -DestinationPath $ExtractDir -Force
@@ -36,12 +36,18 @@ try {
             Copy-Item -Path $src -Destination $dst -Recurse -Force
         }
     }
+    $AkSrc = Join-Path $ExtractDir 'ai-kit'
+    if (Test-Path $AkSrc) {
+        $HkDst = Join-Path $SkillsRoot 'harnkit'
+        if (Test-Path $HkDst) { Remove-Item -Path $HkDst -Recurse -Force }
+        Copy-Item -Path $AkSrc -Destination $HkDst -Recurse -Force
+    }
 
     Write-Host "[OK] Installed skills to $SkillsRoot"
-    $AiKitPy = Join-Path $SkillsRoot 'ai-kit\scripts\ai_kit.py'
+    $AiKitPy = Join-Path $SkillsRoot 'harnkit\scripts\ai_kit.py'
     & $Py.Source $AiKitPy install-cli
     & $Py.Source $AiKitPy prereqs
-    Write-Host '[OK] AI-KIT ready. Restart PowerShell or run: ai-kit help'
+    Write-Host '[OK] HARNKIT ready. Restart PowerShell or run: harnkit help'
 }
 finally {
     if (Test-Path $TmpDir) { Remove-Item -Path $TmpDir -Recurse -Force -ErrorAction SilentlyContinue }

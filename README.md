@@ -46,6 +46,7 @@ Step-by-step tutorial & video storyboard: [docs/tutorials/enterprise-demo.md](do
    - **Windows (PowerShell)**:
      ```powershell
      New-Item -ItemType Directory -Force "$env:USERPROFILE\.agents\skills" | Out-Null
+     Copy-Item -Recurse -Force ".\ai-kit" "$env:USERPROFILE\.agents\skills\harnkit"
      Copy-Item -Recurse -Force ".\ai-kit" "$env:USERPROFILE\.agents\skills\ai-kit"
      Copy-Item -Recurse -Force ".\caveman" "$env:USERPROFILE\.agents\skills\caveman"
      Copy-Item -Recurse -Force ".\team-memory-mcp" "$env:USERPROFILE\.agents\skills\team-memory-mcp"
@@ -53,17 +54,18 @@ Step-by-step tutorial & video storyboard: [docs/tutorials/enterprise-demo.md](do
    - **Linux / macOS**:
      ```bash
      mkdir -p "$HOME/.agents/skills"
+     cp -r ./ai-kit "$HOME/.agents/skills/harnkit"
      cp -r ./ai-kit ./caveman ./team-memory-mcp "$HOME/.agents/skills/"
      ```
 4. **Install global `harnkit` terminal command (`install-cli`) & verify** *(also installs `ai-kit` compatibility alias)*:
    - **Windows (PowerShell)**:
      ```powershell
-     python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py" install-cli
+     python "$env:USERPROFILE\.agents\skills\harnkit\scripts\ai_kit.py" install-cli
      harnkit doctor
      ```
    - **Linux / macOS**:
      ```bash
-     python3 "$HOME/.agents/skills/ai-kit/scripts/ai_kit.py" install-cli
+     python3 "$HOME/.agents/skills/harnkit/scripts/ai_kit.py" install-cli
      harnkit doctor
      ```
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# One-line AI-KIT installer for macOS & Linux:
+# One-line HARNKIT (formerly AI-KIT) installer for macOS & Linux:
 #   curl -fsSL https://raw.githubusercontent.com/spagonic/harnkit/main/install.sh | sh
 set -eu
 
@@ -22,7 +22,7 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT INT TERM
 ZIP_PATH="${TMP_DIR}/ai-kit.zip"
 
-echo "[INFO] Downloading AI-KIT from ${ZIP_URL}..."
+echo "[INFO] Downloading HARNKIT from ${ZIP_URL}..."
 if command -v curl >/dev/null 2>&1; then
   curl -fsSL "$ZIP_URL" -o "$ZIP_PATH"
 elif command -v wget >/dev/null 2>&1; then
@@ -52,9 +52,15 @@ for pkg in ("ai-kit", "caveman", "team-memory-mcp"):
         if dst.exists():
             shutil.rmtree(dst)
         shutil.copytree(src, dst)
+ak_src = extract_dir / "ai-kit"
+if ak_src.is_dir():
+    hk_dst = skills_root / "harnkit"
+    if hk_dst.exists():
+        shutil.rmtree(hk_dst)
+    shutil.copytree(ak_src, hk_dst)
 PYEOF
 
 echo "[OK] Installed skills to ${SKILLS_ROOT}"
-"$PY" "${SKILLS_ROOT}/ai-kit/scripts/ai_kit.py" install-cli
-"$PY" "${SKILLS_ROOT}/ai-kit/scripts/ai_kit.py" prereqs || true
-echo "[OK] AI-KIT ready. Restart your terminal or run: ai-kit help"
+"$PY" "${SKILLS_ROOT}/harnkit/scripts/ai_kit.py" install-cli
+"$PY" "${SKILLS_ROOT}/harnkit/scripts/ai_kit.py" prereqs || true
+echo "[OK] HARNKIT ready. Restart your terminal or run: harnkit help"

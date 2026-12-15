@@ -64,12 +64,12 @@ Download `harnkit.zip` from [GitHub Releases](https://github.com/spagonic/harnki
 
 - **Windows (PowerShell)**:
   ```powershell
-  python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py" install-cli
+  python "$env:USERPROFILE\.agents\skills\harnkit\scripts\ai_kit.py" install-cli
   harnkit doctor
   ```
 - **Linux / macOS**:
   ```bash
-  python3 "$HOME/.agents/skills/ai-kit/scripts/ai_kit.py" install-cli
+  python3 "$HOME/.agents/skills/harnkit/scripts/ai_kit.py" install-cli
   harnkit doctor
   ```
 

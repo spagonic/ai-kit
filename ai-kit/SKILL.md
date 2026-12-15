@@ -70,7 +70,7 @@ Expected: `Result: PASS` (`"overall": "healthy"`, `"valid": true`, `"project_dri
 
 ## Unified CLI & Chat Commands (`/harnkit <command>` or legacy `/ai-kit <command>`)
 
-When the user types `/harnkit <command>` (or legacy `/ai-kit <command>`) in chat (or runs `harnkit` / `ai_kit.py` from CLI), dispatch to `~/.agents/skills/ai-kit/scripts/ai_kit.py` (Windows: `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py`):
+When the user types `/harnkit <command>` (or legacy `/ai-kit <command>`) in chat (or runs `harnkit` / `ai_kit.py` from CLI), dispatch to `~/.agents/skills/harnkit/scripts/ai_kit.py` (Windows: `$env:USERPROFILE\.agents\skills\harnkit\scripts\ai_kit.py`):
 
 - `/harnkit help`: list all commands and flags (`ai_kit.py help`)
 - `/harnkit prereqs`: check OS prerequisites (`python >= 3.10`, `git`, `gh`, global skills) and print install hints (`prereq_check.py`)
