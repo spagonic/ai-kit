@@ -13,7 +13,7 @@ A **zero-dependency** (Python 3.10+ stdlib-only), cross-OS (**Windows / macOS / 
 
 ![AI-KIT Enterprise Demo](docs/assets/ai-kit-demo.gif)
 
-Step-by-step tutorial & video storyboard: [docs/tutorials/enterprise-demo.md](docs/tutorials/enterprise-demo.md) ([Italiano](docs/tutorials/enterprise-demo.it.md)) · Extended Feature-by-Feature Guide: [docs/tutorials/deep-dive.md](docs/tutorials/deep-dive.md) ([Italiano](docs/tutorials/deep-dive.it.md)) · [Interactive Animated Walkthrough](docs/demo/index.html).
+Step-by-step tutorial & video storyboard: [docs/tutorials/enterprise-demo.md](docs/tutorials/enterprise-demo.md) ([Italiano](docs/tutorials/enterprise-demo.it.md)) · Extended Feature-by-Feature Guide: [docs/tutorials/deep-dive.md](docs/tutorials/deep-dive.md) ([Italiano](docs/tutorials/deep-dive.it.md)) · [Interactive Animated Walkthrough](https://spagonic.github.io/harnkit/demo/).
 
 ---
 

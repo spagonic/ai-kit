@@ -1,6 +1,6 @@
 # AI-KIT Extended Feature-by-Feature Demo & Governance Guide
 
-> **Language:** English | [Italiano](deep-dive.it.md) | [Interactive Animated Walkthrough](../demo/index.html)
+> **Language:** English | [Italiano](deep-dive.it.md) | [Interactive Animated Walkthrough](https://spagonic.github.io/harnkit/demo/)
 
 ![AI-KIT Architecture](../assets/ai-kit-architecture-hero.jpg)
 
