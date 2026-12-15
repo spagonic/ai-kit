@@ -36,7 +36,7 @@ Guida passo-passo e storyboard completo: [docs/tutorials/enterprise-demo.it.md](
    - **Da Git (PowerShell / Bash)**:
      ```bash
      git clone https://github.com/spagonic/harnkit.git
-     cd ai-kit
+     cd harnkit
      ```
    - **Da ZIP**: estrai `dist/ai-kit.zip` in una cartella (es. `C:\temp\ai-kit-dist`) ed entra in quella cartella (`cd C:\temp\ai-kit-dist`).
 2. **Installa le skill globali (`ai-kit` + `caveman` + `team-memory-mcp`)** *(esegui dalla cartella `ai-kit` appena aperta)*:
@@ -95,11 +95,11 @@ Per tutti i dettagli (inclusa l'installazione locale a un singolo progetto), ved
 
 ---
 
-## 3. Uso quotidiano, Comando Unico `/ai-kit` e Regole
+## 3. Uso quotidiano, Comando Unico `/harnkit` e Regole
 
-### Comando Unico `/ai-kit <comando>` (Chat & CLI)
+### Comando Unico `/harnkit <comando>` (Chat & CLI)
 
-Puoi scrivere `/ai-kit <comando>` direttamente in chat con l'AI agent (oppure eseguire `ai_kit.py` da terminale):
+Puoi scrivere `/harnkit <comando>` direttamente in chat con l'AI agent (oppure eseguire `harnkit` / `ai_kit.py` da terminale; `/ai-kit` resta attivo come alias di compatibilità):
 
 ```bash
 # Linux / macOS:
@@ -131,11 +131,11 @@ python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py" help
 | `/harnkit mcp-probe` | Test live dei server MCP in `.mcp.json` |
 | `/harnkit install-cli` | Registra il comando globale `harnkit` nel terminale (`$PROFILE` / `~/.local/bin`) |
 
-> **Uso da terminale senza path completo**: esegui una volta `python "$HOME/.agents/skills/ai-kit/scripts/ai_kit.py" install-cli` (su Windows `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py`), poi riapri il terminale e usa direttamente `ai-kit <comando>` (es. `harnkit help`, `harnkit backup`, `harnkit local-doc`).
+> **Uso da terminale senza path completo**: esegui una volta `python "$HOME/.agents/skills/ai-kit/scripts/ai_kit.py" install-cli` (su Windows `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py`), poi riapri il terminale e usa direttamente `harnkit <comando>` (es. `harnkit help`, `harnkit backup`, `harnkit local-doc`).
 
-> **Nota sugli slash command in chat**: in Claude Code `/ai-kit` è registrato automaticamente anche in `.claude/commands/ai-kit.md`; negli altri harness (Antigravity, Copilot, Cursor, Codex) l'agente riconosce `/ai-kit <comando>` tramite `AGENTS.md` e `ai-kit/SKILL.md` (anche se non compare nel menu `/` nativo dell'IDE).
+> **Nota sugli slash command in chat**: in Claude Code `/harnkit` / `/ai-kit` è registrato automaticamente anche in `.claude/commands/ai-kit.md`; negli altri harness (Antigravity, Copilot, Cursor, Codex) l'agente riconosce `/harnkit <comando>` tramite `AGENTS.md` e `ai-kit/SKILL.md` (anche se non compare nel menu `/` nativo dell'IDE).
 
-- **Avvio sessione (`"INIZIO SESSIONE"`)**: check versione AI-KIT (TTL 12h), lettura `ltm/runtime/` e `docs/`, sync `team_recall` (se attivo), attivazione direttive e riepilogo contesto.
+- **Avvio sessione (`"INIZIO SESSIONE"`)**: check versione HARNKIT (TTL 12h), lettura `ltm/runtime/` e `docs/`, sync `team_recall` + `doc-merge --shared` (se attivo), attivazione direttive e riepilogo contesto.
 - **Chiusura sessione (`"FINE SESSIONE"`)**: aggiornamento `docs/`, checkpoint LTM + `regenerate`, valutazione/promozione script `tmp/` e controllo backup > 7 giorni (`--check-old --retention-days 7`).
 
 ### Regole incluse in `AGENTS.md`
