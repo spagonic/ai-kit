@@ -2,7 +2,7 @@
 
 > **Lingua:** [English](INSTALL.md) | Italiano
 
-Guida operativa per installare **AI-KIT** (`ai-kit` + `caveman` + `team-memory-mcp`) partendo dal pacchetto distribuito `dist/ai-kit.zip` o da questo repository Git.
+Guida operativa per installare **HARNKIT** (`ai-kit` + `caveman` + `team-memory-mcp`) partendo dal pacchetto distribuito `dist/ai-kit.zip` o da questo repository Git.
 
 ---
 
@@ -18,7 +18,7 @@ Guida operativa per installare **AI-KIT** (`ai-kit` + `caveman` + `team-memory-m
 
 ---
 
-## Fase 2 — Scarica AI-KIT ed entra nella cartella
+## Fase 2 — Scarica HARNKIT ed entra nella cartella
 
 ### Opzione 0 — Installer 1-riga (più veloce)
 - **Linux / macOS**: `curl -fsSL https://raw.githubusercontent.com/spagonic/harnkit/main/install.sh | sh`
@@ -96,7 +96,7 @@ Risultato atteso: `Result: PASS`.
 
 ---
 
-## Fase 5 — Applica AI-KIT a un progetto nuovo o esistente
+## Fase 5 — Applica HARNKIT a un progetto nuovo o esistente
 
 Esegui il wizard interattivo (salva le scelte in `.ai-kit.json`, supporta `--yes` per modalità non-interattiva e `--dry-run` per anteprima):
 

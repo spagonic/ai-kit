@@ -13,7 +13,7 @@ Shared instructions for any AI coding agent/harness (Antigravity, Claude Code, G
 7. **Never infer**: report only verified facts; explicitly label any hypothesis as inferred.
 8. **Mandatory release bump (only on authorization)**: on any change to distributed files (`ai-kit/`, `caveman/`, `team-memory-mcp/`, `README.md`, `INSTALL.md`), before an authorized commit/push increment `AI_KIT_VERSION` in `ai-kit/scripts/ai_kit_setup.py`, run `python scripts/build_dist.py --sync-global`, and run `python scripts/verify_ai_kit.py`. Keep `docs/assets/ai-kit-demo.gif` version-agnostic (never hardcode version numbers in the demo video; regenerate only when showcased features change).
 9. **Never commit/push/release/bump without explicit authorization**: run `git commit`, `git push`, `gh release`, or version bumps only when explicitly requested by the user, after full verification (cross-OS edge cases, paths, shells, and test suite).
-10. **Observability & Structured Logging (Mandatory)**: every existing and new script in `scripts/` MUST use `scripts/ai_kit_log.py` (`run_logged`) to emit daily NDJSON logs (`~/.ai-kit-logs/ai-kit-YYYY-MM-DD.jsonl`, Datadog/Vector-ready) with intra-day rotation (`AI_KIT_LOG_MAX_MB=10`) and configurable retention purge (`AI_KIT_LOG_RETENTION_DAYS=7` or `.ai-kit.json` `log_retention_days`); inspect/search/purge via `ai-kit observability`.
+10. **Observability & Structured Logging (Mandatory)**: every existing and new script in `scripts/` MUST use `scripts/ai_kit_log.py` (`run_logged`) to emit daily NDJSON logs (`~/.ai-kit-logs/ai-kit-YYYY-MM-DD.jsonl`, Datadog/Vector-ready) with intra-day rotation (`AI_KIT_LOG_MAX_MB=10`) and configurable retention purge (`AI_KIT_LOG_RETENTION_DAYS=7` or `.ai-kit.json` `log_retention_days`); inspect/search/purge via `harnkit observability`.
 11. **Secure by Design (Mandatory)**: all existing and new code and documentation MUST follow *Secure by Design* principles (least privilege, input/path-traversal validation, zero secrets/PII via `secret_guard.py`, no `shell=True`, `127.0.0.1` binding for local Web UIs, atomic writes).
 12. **Unified command `/ai-kit <command>`**: when the user writes `/ai-kit <command>` in chat (`help`, `prereqs`, `local-doc`, `shared-doc`, `version`, `update`, `backup`, `observability`, `setup`, `doctor`, `ci-check`, `secret-scan`, `hooks`, `digest`, `ltm`, `mcp-probe`), run `python3 ~/.agents/skills/ai-kit/scripts/ai_kit.py <command>` (Windows: `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py`).
 
@@ -36,10 +36,10 @@ This workspace uses local Long-Term Memory in `ltm/` (managed via `python ltm/bi
 
 When the user says `"SESSION START"` or `"INIZIO SESSIONE"`, run directly:
 
-1. Check AI-KIT version (12h TTL): `python3 ~/.agents/skills/ai-kit/scripts/self_update.py --check --project . --ttl-hours 12` (Windows PowerShell: `$env:USERPROFILE\.agents\skills\ai-kit\scripts\self_update.py`); if `update_available` or `workspace_outdated`, inform the user and offer update (wizard `-i` if `requires_wizard=true`, choice between all workspaces or single project).
+1. Check HARNKIT version (12h TTL): `python3 ~/.agents/skills/ai-kit/scripts/self_update.py --check --project . --ttl-hours 12` (Windows PowerShell: `$env:USERPROFILE\.agents\skills\ai-kit\scripts\self_update.py`); if `update_available` or `workspace_outdated`, inform the user and offer update (wizard `-i` if `requires_wizard=true`, choice between all workspaces or single project).
 2. Read `ltm/runtime/last-recall.md` and `ltm/runtime/active-context.json` (or `python ltm/bin/ltm.py files --limit 10` / `sessions --limit 5` / `health`).
 3. Read `docs/README.md` and relevant `docs/` files.
-4. If `team-memory` is configured (`.mcp.json` / `.ai-kit.json`), pull shared team updates (`team_recall` / `ai-kit shared-doc --pull`) and run `python scripts/doc_merge.py --shared` (read-only) to surface colleague updates or conflicts.
+4. If `team-memory` is configured (`.mcp.json` / `.ai-kit.json`), pull shared team updates (`team_recall` / `harnkit shared-doc --pull`) and run `python scripts/doc_merge.py --shared` (read-only) to surface colleague updates or conflicts.
 5. Activate all operational directives (`always fix`, `scripts/backup.py` before edits, no inline scripts/`tmp/`, Secure by Design, Observability, Caveman Mode) and summarize active context, open threads, and next steps. **Mandatory output in caveman `full` (no prose).**
 
 ## Session End Workflow ("SESSION END" / "FINE SESSIONE")
@@ -47,7 +47,7 @@ When the user says `"SESSION START"` or `"INIZIO SESSIONE"`, run directly:
 When the user says `"SESSION END"` or `"FINE SESSIONE"`, run directly:
 
 1. Read relevant `docs/` files (including `docs/lessons.md` if present).
-2. Identify what was learned/built during the session (procedures, root-cause bugs, workarounds, architectural changes) and present a single pre-classified `[LOCAL]` vs `[SHARED]` list to the user for **one-shot confirmation** before writing to `ltm/` vs promoting to `docs/` / `team-memory` (`ai-kit promote`).
+2. Identify what was learned/built during the session (procedures, root-cause bugs, workarounds, architectural changes) and present a single pre-classified `[LOCAL]` vs `[SHARED]` list to the user for **one-shot confirmation** before writing to `ltm/` vs promoting to `docs/` / `team-memory` (`harnkit promote`).
 3. Update `docs/` and remove any obsolete or duplicate information (run `python scripts/doc_merge.py` if multiple authors/sections overlap).
 4. Save an LTM checkpoint and regenerate runtime in `ltm/`.
 5. Review scripts in `tmp/`: promote useful ones to structural scripts in `scripts/` with docs/examples in `docs/` (otherwise remove them).

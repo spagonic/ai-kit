@@ -32,7 +32,7 @@ Guida passo-passo e storyboard completo: [docs/tutorials/enterprise-demo.it.md](
 
 ### Installazione manuale
 
-1. **Scarica AI-KIT ed entra nella cartella**: clona questo repository oppure estrai `dist/ai-kit.zip`:
+1. **Scarica HARNKIT ed entra nella cartella**: clona questo repository oppure estrai `dist/ai-kit.zip`:
    - **Da Git (PowerShell / Bash)**:
      ```bash
      git clone https://github.com/spagonic/harnkit.git
@@ -111,27 +111,27 @@ python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py" help
 
 | Comando | Cosa fa |
 |---|---|
-| `/ai-kit help` | Elenca tutti i comandi disponibili e i parametri |
-| `/ai-kit prereqs` | Pre-check prerequisiti OS (`Python >= 3.10`, `Git`, `gh`, skill) + guida installazione |
-| `/ai-kit local-doc` | Apre Web UI documentazione & memoria locale LTM (`ltm_web.py`) |
-| `/ai-kit shared-doc` | Apre Web UI documentazione condivisa su Git (`team_web.py`) |
-| `/ai-kit version` | Confronta versione global vs workspace e aggiorna (`self_update.py`) |
-| `/ai-kit backup` | Esegue backup (se `--reason`) e apre Web UI ricerca/purge (`backup_web.py`) |
-| `/ai-kit observability` | Apre Web UI Observability per ricerca/filtro/purge dei log NDJSON (`observability_web.py`) |
-| `/ai-kit setup` | Avvia wizard setup/migrazione (`--profile minimal\|standard\|enterprise`) |
-| `/ai-kit doctor` | Verifica completa skill, progetto, LTM, `.mcp.json` e selftest MCP |
-| `/ai-kit ci-check` | Gate CI/PR (`--strict --policy --scan-secrets`) |
-| `/ai-kit secret-scan` | Scansiona file o `--staged` Git per segreti/PII (`secret_guard.py`) |
-| `/ai-kit digest` | Riepilogo attività team condivisa (`decisions`, `lessons`, `handoffs`) |
-| `/ai-kit doc-merge` | Rileva doc ridondanti/in conflitto/link rotti e unisce in sicurezza (`--shared`, `--apply`) |
-| `/ai-kit promote` | Promuove un concetto/checkpoint LTM locale verso doc condivisa (`--id`, `--target`) |
-| `/ai-kit sync` | Verifica/sincronizza skill globali e allineamento harness con provenienza (`--apply`) |
-| `/ai-kit telemetry` | Telemetria reale da transcript harness (token API, tool call, uso skill) |
-| `/ai-kit ltm <args>` | Passthrough CLI LTM (`health`, `search`, `sessions`, `harmonize`) |
-| `/ai-kit mcp-probe` | Test live dei server MCP in `.mcp.json` |
-| `/ai-kit install-cli` | Registra il comando globale `ai-kit` nel terminale (`$PROFILE` / `~/.local/bin`) |
+| `/harnkit help` | Elenca tutti i comandi disponibili e i parametri |
+| `/harnkit prereqs` | Pre-check prerequisiti OS (`Python >= 3.10`, `Git`, `gh`, skill) + guida installazione |
+| `/harnkit local-doc` | Apre Web UI documentazione & memoria locale LTM (`ltm_web.py`) |
+| `/harnkit shared-doc` | Apre Web UI documentazione condivisa su Git (`team_web.py`) |
+| `/harnkit version` | Confronta versione global vs workspace e aggiorna (`self_update.py`) |
+| `/harnkit backup` | Esegue backup (se `--reason`) e apre Web UI ricerca/purge (`backup_web.py`) |
+| `/harnkit observability` | Apre Web UI Observability per ricerca/filtro/purge dei log NDJSON (`observability_web.py`) |
+| `/harnkit setup` | Avvia wizard setup/migrazione (`--profile minimal\|standard\|enterprise`) |
+| `/harnkit doctor` | Verifica completa skill, progetto, LTM, `.mcp.json` e selftest MCP |
+| `/harnkit ci-check` | Gate CI/PR (`--strict --policy --scan-secrets`) |
+| `/harnkit secret-scan` | Scansiona file o `--staged` Git per segreti/PII (`secret_guard.py`) |
+| `/harnkit digest` | Riepilogo attività team condivisa (`decisions`, `lessons`, `handoffs`) |
+| `/harnkit doc-merge` | Rileva doc ridondanti/in conflitto/link rotti e unisce in sicurezza (`--shared`, `--apply`) |
+| `/harnkit promote` | Promuove un concetto/checkpoint LTM locale verso doc condivisa (`--id`, `--target`) |
+| `/harnkit sync` | Verifica/sincronizza skill globali e allineamento harness con provenienza (`--apply`) |
+| `/harnkit telemetry` | Telemetria reale da transcript harness (token API, tool call, uso skill) |
+| `/harnkit ltm <args>` | Passthrough CLI LTM (`health`, `search`, `sessions`, `harmonize`) |
+| `/harnkit mcp-probe` | Test live dei server MCP in `.mcp.json` |
+| `/harnkit install-cli` | Registra il comando globale `harnkit` nel terminale (`$PROFILE` / `~/.local/bin`) |
 
-> **Uso da terminale senza path completo**: esegui una volta `python "$HOME/.agents/skills/ai-kit/scripts/ai_kit.py" install-cli` (su Windows `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py`), poi riapri il terminale e usa direttamente `ai-kit <comando>` (es. `ai-kit help`, `ai-kit backup`, `ai-kit local-doc`).
+> **Uso da terminale senza path completo**: esegui una volta `python "$HOME/.agents/skills/ai-kit/scripts/ai_kit.py" install-cli` (su Windows `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py`), poi riapri il terminale e usa direttamente `ai-kit <comando>` (es. `harnkit help`, `harnkit backup`, `harnkit local-doc`).
 
 > **Nota sugli slash command in chat**: in Claude Code `/ai-kit` è registrato automaticamente anche in `.claude/commands/ai-kit.md`; negli altri harness (Antigravity, Copilot, Cursor, Codex) l'agente riconosce `/ai-kit <comando>` tramite `AGENTS.md` e `ai-kit/SKILL.md` (anche se non compare nel menu `/` nativo dell'IDE).
 

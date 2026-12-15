@@ -2,7 +2,7 @@
 
 > **Language:** English | [Italiano](INSTALL.it.md)
 
-Operational guide to install **AI-KIT** (`ai-kit` + `caveman` + `team-memory-mcp`) from `dist/ai-kit.zip` or this Git repository on **Windows, macOS, or Linux**.
+Operational guide to install **HARNKIT** (`ai-kit` + `caveman` + `team-memory-mcp`) from `dist/ai-kit.zip` or this Git repository on **Windows, macOS, or Linux**.
 
 ---
 
@@ -18,7 +18,7 @@ Operational guide to install **AI-KIT** (`ai-kit` + `caveman` + `team-memory-mcp
 
 ---
 
-## Step 2 — Download AI-KIT
+## Step 2 — Download HARNKIT
 
 ### Option 0 — 1-Line Installer (fastest)
 - **Linux / macOS**: `curl -fsSL https://raw.githubusercontent.com/spagonic/harnkit/main/install.sh | sh`
@@ -65,12 +65,12 @@ Download `harnkit.zip` from [GitHub Releases](https://github.com/spagonic/harnki
 - **Windows (PowerShell)**:
   ```powershell
   python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py" install-cli
-  ai-kit doctor
+  harnkit doctor
   ```
 - **Linux / macOS**:
   ```bash
   python3 "$HOME/.agents/skills/ai-kit/scripts/ai_kit.py" install-cli
-  ai-kit doctor
+  harnkit doctor
   ```
 
 ---
@@ -79,10 +79,10 @@ Download `harnkit.zip` from [GitHub Releases](https://github.com/spagonic/harnki
 
 ```bash
 # Interactive wizard:
-ai-kit setup /path/to/project
+harnkit setup /path/to/project
 
 # Non-interactive enterprise profile:
-ai-kit setup /path/to/project --yes --profile enterprise
+harnkit setup /path/to/project --yes --profile enterprise
 ```
 
 During the interactive wizard you can configure:
@@ -98,8 +98,8 @@ During the interactive wizard you can configure:
 
 ```bash
 # Check global vs workspace versions (read-only):
-ai-kit version --scan-dir ~/projects   # Windows: C:\temp
+harnkit version --scan-dir ~/projects   # Windows: C:\temp
 
 # Update global skills + all workspaces:
-ai-kit update --scan-dir ~/projects
+harnkit update --scan-dir ~/projects
 ```

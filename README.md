@@ -59,12 +59,12 @@ Step-by-step tutorial & video storyboard: [docs/tutorials/enterprise-demo.md](do
    - **Windows (PowerShell)**:
      ```powershell
      python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py" install-cli
-     ai-kit doctor
+     harnkit doctor
      ```
    - **Linux / macOS**:
      ```bash
      python3 "$HOME/.agents/skills/ai-kit/scripts/ai_kit.py" install-cli
-     ai-kit doctor
+     harnkit doctor
      ```
 
 Full step-by-step guide: [INSTALL.md](INSTALL.md) ([Italiano](INSTALL.it.md)).
@@ -75,13 +75,13 @@ Full step-by-step guide: [INSTALL.md](INSTALL.md) ([Italiano](INSTALL.it.md)).
 
 ```bash
 # Interactive wizard (persists choices in .ai-kit.json):
-ai-kit setup /path/to/project
+harnkit setup /path/to/project
 
 # Non-interactive enterprise profile:
-ai-kit setup /path/to/project --yes --profile enterprise
+harnkit setup /path/to/project --yes --profile enterprise
 
 # Verify strict compliance + policy + secret scan:
-ai-kit ci-check --project /path/to/project
+harnkit ci-check --project /path/to/project
 ```
 
 ---
@@ -92,33 +92,33 @@ Run `ai-kit <command>` from any terminal, or type `/ai-kit <command>` in chat:
 
 | Command | Description |
 |---|---|
-| `ai-kit help` | List all available commands and flags |
-| `ai-kit prereqs` | Check OS prerequisites (`Python >= 3.10`, `Git`, `gh`, skills) with install hints |
-| `ai-kit local-doc` | Launch LTM local memory & docs Web UI (`ltm_web.py`) |
-| `ai-kit shared-doc` | Launch Git-backed shared team docs Web UI (`team_web.py`) |
-| `ai-kit version` | Show global vs workspace vs remote versions (read-only) |
-| `ai-kit update` | Apply updates to global skills & workspace(s) (`--scan-dir`, `--projects`, `--wizard-mode`) |
-| `ai-kit backup` | Create backup (if `--reason`) and launch Backup Search & Purge Web UI (`backup_web.py`) |
-| `ai-kit observability` | Launch Observability Web UI to search/filter/purge daily NDJSON logs (`--purge-days`, default 7d) |
-| `ai-kit hooks` | Install/status/uninstall Git `pre-commit` (secret scan) & `pre-push` (`ci-check`) hooks |
-| `ai-kit setup` | Run setup/migration wizard (`--profile minimal\|standard\|enterprise`) |
-| `ai-kit doctor` | Full health check (skills, project, LTM, `.mcp.json`, MCP selftest) |
-| `ai-kit ci-check` | CI/PR gate (`--strict --policy --scan-secrets`) |
-| `ai-kit secret-scan` | Scan files or `--staged` Git diff for secrets/PII (`secret_guard.py`) |
-| `ai-kit digest` | Print shared team activity digest (`decisions`, `lessons`, `handoffs`) |
-| `ai-kit doc-merge` | Detect redundant/conflicting/broken-link docs & merge safely (`--shared`, `--apply`) |
-| `ai-kit promote` | Promote local LTM checkpoint/concept to shared docs (`--id`, `--target`) |
-| `ai-kit sync` | Check/sync global skills & harness alignment with provenance (`--apply`) |
-| `ai-kit telemetry` | Read-only harness transcript telemetry (real API tokens, tool calls, skill usage) |
-| `ai-kit ltm <args>` | Pass-through to LTM CLI (`health`, `search`, `sessions`, `harmonize`) |
-| `ai-kit mcp-probe` | Probe live MCP servers configured in `.mcp.json` |
-| `ai-kit install-cli` | Install global `ai-kit` terminal shim (`WindowsApps`/`$PROFILE` or `~/.local/bin`) |
+| `harnkit help` | List all available commands and flags |
+| `harnkit prereqs` | Check OS prerequisites (`Python >= 3.10`, `Git`, `gh`, skills) with install hints |
+| `harnkit local-doc` | Launch LTM local memory & docs Web UI (`ltm_web.py`) |
+| `harnkit shared-doc` | Launch Git-backed shared team docs Web UI (`team_web.py`) |
+| `harnkit version` | Show global vs workspace vs remote versions (read-only) |
+| `harnkit update` | Apply updates to global skills & workspace(s) (`--scan-dir`, `--projects`, `--wizard-mode`) |
+| `harnkit backup` | Create backup (if `--reason`) and launch Backup Search & Purge Web UI (`backup_web.py`) |
+| `harnkit observability` | Launch Observability Web UI to search/filter/purge daily NDJSON logs (`--purge-days`, default 7d) |
+| `harnkit hooks` | Install/status/uninstall Git `pre-commit` (secret scan) & `pre-push` (`ci-check`) hooks |
+| `harnkit setup` | Run setup/migration wizard (`--profile minimal\|standard\|enterprise`) |
+| `harnkit doctor` | Full health check (skills, project, LTM, `.mcp.json`, MCP selftest) |
+| `harnkit ci-check` | CI/PR gate (`--strict --policy --scan-secrets`) |
+| `harnkit secret-scan` | Scan files or `--staged` Git diff for secrets/PII (`secret_guard.py`) |
+| `harnkit digest` | Print shared team activity digest (`decisions`, `lessons`, `handoffs`) |
+| `harnkit doc-merge` | Detect redundant/conflicting/broken-link docs & merge safely (`--shared`, `--apply`) |
+| `harnkit promote` | Promote local LTM checkpoint/concept to shared docs (`--id`, `--target`) |
+| `harnkit sync` | Check/sync global skills & harness alignment with provenance (`--apply`) |
+| `harnkit telemetry` | Read-only harness transcript telemetry (real API tokens, tool calls, skill usage) |
+| `harnkit ltm <args>` | Pass-through to LTM CLI (`health`, `search`, `sessions`, `harmonize`) |
+| `harnkit mcp-probe` | Probe live MCP servers configured in `.mcp.json` |
+| `harnkit install-cli` | Install global `harnkit` terminal shim (`WindowsApps`/`$PROFILE` or `~/.local/bin`) |
 
 ---
 
 ## 4. Daily Workflows & Operational Rules
 
-- **Session Start (`"SESSION START"` / `"INIZIO SESSIONE"`)**: checks AI-KIT version (12h TTL), reads `ltm/runtime/` and `docs/`, recalls live `team-memory` (if enabled), activates operational rules, and summarizes active context.
+- **Session Start (`"SESSION START"` / `"INIZIO SESSIONE"`)**: checks HARNKIT version (12h TTL), reads `ltm/runtime/` and `docs/`, recalls live `team-memory` (if enabled), activates operational rules, and summarizes active context.
 - **Session End (`"SESSION END"` / `"FINE SESSIONE"`)**: updates `docs/`, saves LTM checkpoint + `regenerate`, promotes or cleans `tmp/` scripts, and checks backups older than 7 days (`--check-old --retention-days 7`).
 - **Core Rules in `AGENTS.md`**: fix verified issues directly; external backup (`scripts/backup.py`, `global` or `local` via `.ai-kit.json`) before edits; no inline scripts (engineered scripts in `tmp/`); no `commit`/`push`/`release`/`bump` without explicit authorization; Caveman Mode (`full`).
 
