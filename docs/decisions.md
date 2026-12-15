@@ -8,6 +8,10 @@ Registro condiviso delle decisioni architetturali e tecniche.
 | ID | Data | Autore | Stato | Titolo |
 |---|---|---|---|---|
 | _ADR-0001_ | _YYYY-MM-DD_ | _autore_ | _Accepted_ | _Esempio: Scelta stack iniziale_ |
+| ADR-0001 | 2026-12-15 | Carlo S. | Accepted | Rename AI-KIT -> HARNKIT con alias di compatibilità e banner automatico |
+| ADR-0002 | 2026-12-15 | Carlo S. | Accepted | Supporto MCP 2.0 (2026-07-28) Livello 1 stateless su stdio retrocompatibile |
+| ADR-0003 | 2026-12-15 | Carlo S. | Accepted | Telemetria reale read-only da transcript locali senza ritenzione prompt |
+| ADR-0004 | 2026-12-15 | Carlo S. | Accepted | Doc-Merge nativo, check link rotti, conflict check live e LTM Promote |
 
 ---
 
@@ -23,3 +27,37 @@ Registro condiviso delle decisioni architetturali e tecniche.
 - **Alternative scartate**: Quali altre opzioni sono state valutate e perché scartate?
 - **Conseguenze**: Impatti su codice, team, costi, manutenzione o rischi.
 ```
+
+---
+
+### ADR-0001: Rename AI-KIT -> HARNKIT con alias di compatibilità
+- **Data**: 2026-12-15
+- **Autore**: Carlo S.
+- **Stato**: Accepted
+- **Contesto**: Il nome `ai-kit` collideva con altri progetti su GitHub; serviva un brand univoco senza rompere le installazioni esistenti (`1.0.x`).
+- **Decisione**: Rinominare il progetto e il repo in `spagonic/harnkit` (`v1.1.0`), mantenendo `ai-kit` come alias temporaneo con banner esplicito in `ai_kit.py` e `self_update.py` + redirect GitHub.
+- **Conseguenze**: Nessuna rottura per gli script esistenti; gli utenti vengono guidati automaticamente verso `harnkit` / `/harnkit`.
+
+### ADR-0002: Supporto MCP 2.0 (`2026-07-28`) Livello 1 stateless su stdio
+- **Data**: 2026-12-15
+- **Autore**: Carlo S.
+- **Stato**: Accepted
+- **Contesto**: La spec MCP `2026-07-28` introduce `server/discover` stateless e `_meta.protocolVersion`, mentre molti client usano ancora `2024-11-05`.
+- **Decisione**: Implementare Livello 1 (`server/discover`, `_meta.protocolVersion`, `ttlMs` su `tools/list`) mantenendo `initialize` (`2024-11-05`) e architettura zero-dipendenze su `stdio`.
+- **Conseguenze**: Compatibile con client v1 e v2 senza introdurre server HTTP/OAuth obbligatori.
+
+### ADR-0003: Telemetria reale read-only da transcript locali
+- **Data**: 2026-12-15
+- **Autore**: Carlo S.
+- **Stato**: Accepted
+- **Contesto**: Stimare i token risparmiati con `chars/4` non è affidabile; gli harness scrivono già transcript JSONL locali.
+- **Decisione**: `scripts/transcript_telemetry.py` legge in sola lettura i transcript locali (Claude, Codex, Kiro, Copilot, Antigravity) estraendo solo aggregati numerici (`input_tokens`, `output_tokens`, `cache_read_tokens`, `tool_calls`, skill hits) senza salvare testo/prompt.
+- **Conseguenze**: Metriche reali e privacy-safe integrate in `harnkit telemetry` e `observability_web.py`.
+
+### ADR-0004: Doc-Merge nativo, check link rotti e LTM Promote
+- **Data**: 2026-12-15
+- **Autore**: Carlo S.
+- **Stato**: Accepted
+- **Contesto**: Più utenti/progetti su `docs/` e `team-memory` possono generare sezioni ridondanti, conflitti o link `.md` rotti.
+- **Decisione**: Implementare `scripts/doc_merge.py` (`IDENTICAL`, `REDUNDANT`, `CONFLICT`, `GIT_CONFLICT`, `BROKEN_LINK`), conflict check live in `ltm.py checkpoint` e `team-memory-mcp/server.py`, e `promote` da LTM a `docs/` con `secret_guard`.
+- **Conseguenze**: Zero sovrascritture silenziose dei conflitti, attribuzione account Git tracciata e filtro `#authorFilter` in `team_web.py`.
