@@ -11,7 +11,7 @@ Project security guidelines for developers and AI agents. All existing and new c
 - **Secret & PII Guard (`scripts/secret_guard.py`)**: `stdlib-only` scanner for private keys, GitHub tokens (`ghp_`, `github_pat_`), AWS (`AKIA...`), Google (`AIza...`), Slack (`xox...`), Stripe (`sk_live_`), Bearer tokens, and `password=/secret=/api_key=` assignments.
   - **LTM (`ltm/bin/ltm.py`)**: automatic redaction (`[REDACTED]`) before writing checkpoints/summaries/decisions to `ltm/store/*.jsonl`.
   - **Team Memory MCP (`team-memory-mcp/server.py`)**: mandatory pre-commit scan; blocks shared `git commit`/`git push` if secrets are detected.
-  - **CI / Pre-commit**: `ai-kit secret-scan --staged` or `ai-kit ci-check`.
+  - **CI / Pre-commit**: `harnkit secret-scan --staged` or `harnkit ci-check`.
 
 ## 2. Authentication & Authorization
 - **Auth Mechanism**: isolated per-project GitHub multi-account auth via `scripts/git_credential_gh_user.py` (`gh auth token --user <account>`) injected via `GIT_CONFIG_*` in `.mcp.json` / `.vscode/mcp.json` (no tokens on disk, no global `gh auth switch`).

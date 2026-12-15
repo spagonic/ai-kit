@@ -1,6 +1,6 @@
 # Project Documentation Index
 
-Project documentation structured according to the **AI-KIT** standard.
+Project documentation structured according to the **HARNKIT** standard.
 All AI coding agents and team members must follow the schemas defined in these files.
 
 ## Documentation Map

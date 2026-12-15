@@ -73,7 +73,7 @@ Estrai `harnkit.zip` in una cartella locale (es. `C:\temp\harnkit-dist` su Windo
 
 ```powershell
 New-Item -ItemType Directory -Force "<PROGETTO>\.agents\skills" | Out-Null
-Copy-Item -Recurse -Force ".\ai-kit" "<PROGETTO>\.agents\skills\ai-kit"
+Copy-Item -Recurse -Force ".\ai-kit" "<PROGETTO>\.agents\skills\harnkit"
 Copy-Item -Recurse -Force ".\caveman" "<PROGETTO>\.agents\skills\caveman"
 ```
 
@@ -184,7 +184,7 @@ python "$HOME/.agents/skills/harnkit/scripts/self_update.py" --apply --scan-dir 
 
 ---
 
-## Rebuild pacchetto (solo per chi mantiene il repo `AI-KIT`)
+## Rebuild pacchetto (solo per chi mantiene il repo `HARNKIT`)
 
 ```bash
 python scripts/build_dist.py --sync-global

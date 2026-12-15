@@ -1,4 +1,4 @@
-# Operations Runbook — AI-KIT Enterprise
+# Operations Runbook — HARNKIT (formerly AI-KIT) Enterprise
 
 ## Multi-Repository Rollout
 ```bash

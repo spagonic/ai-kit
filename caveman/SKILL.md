@@ -3,7 +3,7 @@ name: caveman
 description: >-
   Ultra-compressed communication mode. Cuts token usage ~75% while preserving
   100% technical accuracy. Supports levels: lite, full (default), ultra.
-  Auto-active in AI-KIT workspaces unless deactivated ("stop caveman" / "normal mode").
+  Auto-active in HARNKIT (formerly AI-KIT) workspaces unless deactivated ("stop caveman" / "normal mode").
 ---
 
 # Caveman Mode — Ultra-Compressed Output

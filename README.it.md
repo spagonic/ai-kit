@@ -38,19 +38,19 @@ Guida passo-passo e storyboard completo: [docs/tutorials/enterprise-demo.it.md](
      git clone https://github.com/spagonic/harnkit.git
      cd harnkit
      ```
-   - **Da ZIP**: estrai `dist/ai-kit.zip` in una cartella (es. `C:\temp\ai-kit-dist`) ed entra in quella cartella (`cd C:\temp\ai-kit-dist`).
-2. **Installa le skill globali (`ai-kit` + `caveman` + `team-memory-mcp`)** *(esegui dalla cartella `ai-kit` appena aperta)*:
+   - **Da ZIP**: estrai `dist/harnkit.zip` in una cartella (es. `C:\temp\harnkit-dist`) ed entra in quella cartella (`cd C:\temp\harnkit-dist`).
+2. **Installa le skill globali (`harnkit` + `caveman` + `team-memory-mcp`)** *(esegui dalla cartella `harnkit` appena aperta)*:
    - **Windows (PowerShell)**:
      ```powershell
      New-Item -ItemType Directory -Force "$env:USERPROFILE\.agents\skills" | Out-Null
-     Copy-Item -Recurse -Force ".\ai-kit" "$env:USERPROFILE\.agents\skills\ai-kit"
+     Copy-Item -Recurse -Force ".\ai-kit" "$env:USERPROFILE\.agents\skills\harnkit"
      Copy-Item -Recurse -Force ".\caveman" "$env:USERPROFILE\.agents\skills\caveman"
      Copy-Item -Recurse -Force ".\team-memory-mcp" "$env:USERPROFILE\.agents\skills\team-memory-mcp"
      ```
    - **Linux / macOS**:
      ```bash
      mkdir -p ~/.agents/skills
-     cp -r ./ai-kit ~/.agents/skills/ai-kit
+     cp -r ./ai-kit ~/.agents/skills/harnkit
      cp -r ./caveman ~/.agents/skills/caveman
      cp -r ./team-memory-mcp ~/.agents/skills/team-memory-mcp
      ```
@@ -221,12 +221,12 @@ AI-KIT/
 │   └── README.md                             # Configurazione MCP e tool esposti
 ├── docs/tutorials/enterprise-demo.md         # Guida onboarding enterprise & storyboard demo video
 ├── scripts/
-│   ├── backup.py                             # Backup esterno del repo AI-KIT (multipiattaforma)
-│   ├── backup_web.py                         # Web UI backup del repo AI-KIT
+│   ├── backup.py                             # Backup esterno del repo HARNKIT (multipiattaforma)
+│   ├── backup_web.py                         # Web UI backup del repo HARNKIT
 │   ├── secret_guard.py                       # Scanner segreti & PII
-│   ├── build_dist.py                         # Rigenera dist/ai-kit.zip e sincronizza le skill globali
+│   ├── build_dist.py                         # Rigenera dist/harnkit.zip e sincronizza le skill globali
 │   └── verify_ai_kit.py                      # Verifica sintassi, ZIP parity e setup E2E
-├── dist/ai-kit.zip                           # Pacchetto pronto per la distribuzione
+├── dist/harnkit.zip                          # Pacchetto pronto per la distribuzione
 ├── INSTALL.md                                # Guida passo-passo all'installazione da ZIP o Git
 └── README.md                                 # Panoramica e riferimento rapido
 ```
