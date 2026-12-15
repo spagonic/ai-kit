@@ -11,7 +11,7 @@ A **zero-dependency** (Python 3.10+ stdlib-only), cross-OS (**Windows / macOS / 
 
 ### Quick Demo (Walkthrough)
 
-![AI-KIT Enterprise Demo](docs/assets/ai-kit-demo.gif)
+![HARNKIT Enterprise Demo](docs/assets/ai-kit-architecture-hero.jpg)
 
 Step-by-step tutorial & video storyboard: [docs/tutorials/enterprise-demo.md](docs/tutorials/enterprise-demo.md) ([Italiano](docs/tutorials/enterprise-demo.it.md)) · Extended Feature-by-Feature Guide: [docs/tutorials/deep-dive.md](docs/tutorials/deep-dive.md) ([Italiano](docs/tutorials/deep-dive.it.md)) · [Interactive Animated Walkthrough](https://spagonic.github.io/harnkit/demo/).
 
@@ -55,7 +55,7 @@ Step-by-step tutorial & video storyboard: [docs/tutorials/enterprise-demo.md](do
      mkdir -p "$HOME/.agents/skills"
      cp -r ./ai-kit ./caveman ./team-memory-mcp "$HOME/.agents/skills/"
      ```
-4. **Install global `ai-kit` terminal command (`install-cli`) & verify**:
+4. **Install global `harnkit` terminal command (`install-cli`) & verify** *(also installs `ai-kit` compatibility alias)*:
    - **Windows (PowerShell)**:
      ```powershell
      python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py" install-cli
@@ -71,7 +71,7 @@ Full step-by-step guide: [INSTALL.md](INSTALL.md) ([Italiano](INSTALL.it.md)).
 
 ---
 
-## 2. Enable AI-KIT in Any Project
+## 2. Enable HARNKIT in Any Project
 
 ```bash
 # Interactive wizard (persists choices in .ai-kit.json):
@@ -86,9 +86,9 @@ harnkit ci-check --project /path/to/project
 
 ---
 
-## 3. Unified Command `ai-kit <command>` (Terminal & Chat `/ai-kit`)
+## 3. Unified Command `harnkit <command>` (Terminal & Chat `/harnkit`)
 
-Run `ai-kit <command>` from any terminal, or type `/ai-kit <command>` in chat:
+Run `harnkit <command>` from any terminal, or type `/harnkit <command>` in chat *(`/ai-kit` remains active as compatibility alias)*:
 
 | Command | Description |
 |---|---|
@@ -127,7 +127,7 @@ Run `ai-kit <command>` from any terminal, or type `/ai-kit <command>` in chat:
 ## 5. Repository Structure
 
 ```text
-AI-KIT/
+harnkit/
 ├── ai-kit/
 │   ├── SKILL.md                              # Skill definition (SKILL.md standard)
 │   ├── scripts/

@@ -10,7 +10,7 @@ Kit completo, **zero-dipendenze** (Python 3.10+ stdlib), per rendere qualsiasi p
 
 ### Demo rapida (Walkthrough)
 
-![AI-KIT Enterprise Demo](docs/assets/ai-kit-demo.gif)
+![HARNKIT Architecture](docs/assets/ai-kit-architecture-hero.jpg)
 
 Guida passo-passo e storyboard completo: [docs/tutorials/enterprise-demo.it.md](docs/tutorials/enterprise-demo.it.md) ([English](docs/tutorials/enterprise-demo.md)) · Guida Estesa per Ogni Funzionalità: [docs/tutorials/deep-dive.it.md](docs/tutorials/deep-dive.it.md) ([English](docs/tutorials/deep-dive.md)) · [Walkthrough Interattivo Animato](https://spagonic.github.io/harnkit/demo/).
 

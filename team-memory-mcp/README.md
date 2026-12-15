@@ -27,10 +27,10 @@ The server clones/pulls into `~/.cache/ai-kit-team-memory/<hash>` (or `TEAM_MEMO
 
 ## Configuration
 
-Run `ai-kit setup` (interactive or CLI):
+Run `harnkit setup` (interactive or CLI):
 
 ```bash
-ai-kit setup /path/to/project --yes \
+harnkit setup /path/to/project --yes \
   --team-git-url "https://github.com/org/team-memory.git" \
   --team-branch main \
   --team-subdir docs \
@@ -42,7 +42,7 @@ Verify MCP connectivity:
 
 ```bash
 python team-memory-mcp/server.py --selftest
-ai-kit mcp-probe --project /path/to/project
+harnkit mcp-probe --project /path/to/project
 ```
 
 ## `.mcp.json` / `.vscode/mcp.json` Portability

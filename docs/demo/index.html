@@ -183,8 +183,8 @@ const SCENES = [
         : 'Python 3.10+ stdlib-only. Unifies Antigravity, Claude Code, Copilot, Codex, Kiro, and Cursor with persistent LTM memory, Git Enterprise Docs, Team Memory MCP 2.0, and built-in security.'}</p>
       <img class="hero-img" src="../assets/ai-kit-architecture-hero.jpg" alt="AI-KIT Architecture" />
       <div class="grid">
-        <div class="card"><h3>4 Pilastri</h3><p>LTM locale JSONL · Docs Git strutturati · Team Memory MCP 2.0 · Sicurezza, Backup & Telemetria reale.</p></div>
-        <div class="card"><h3>Zero Lock-in</h3><p>Nessun server obbligatorio, nessun binario proprietario: funziona subito su Windows, macOS e Linux.</p></div>
+        <div class="card"><h3>4 Pilastri</h3><p>LTM locale JSONL · Docs Git strutturati · Team Memory MCP 2.0 (<code>2026-07-28</code> Livello 1) · Sicurezza, Backup & Telemetria reale.</p></div>
+        <div class="card"><h3>Zero Lock-in &amp; Rename Safe</h3><p>Nessun server obbligatorio. Rename da AI-KIT con redirect GitHub e banner automatico in <code>harnkit update</code> (alias <code>ai-kit</code> attivo).</p></div>
       </div>`
   },
   {
@@ -266,6 +266,7 @@ harnkit prereqs
         <div class="card"><h3>MCP 2.0 (2026-07-28) Livello 1</h3><p><code>server/discover</code> stateless, <code>_meta.protocolVersion</code> e cache hint <code>ttlMs</code> su <code>tools/list</code>, retrocompatibile con <code>2024-11-05</code>.</p></div>
         <div class="card"><h3>Web UI con Filtro Account</h3><p><code>harnkit shared-doc</code> estrae gli autori Git (<code>Name &lt;email&gt;</code>) e permette di filtrare per Progetto, Cartella e <strong>Account Git</strong>.</p></div>
       </div>
+      <img class="hero-img" src="../assets/ui-shared-doc.png" alt="Shared Team Docs Web UI" />
       <div class="term"><span class="cmd">harnkit shared-doc --pull</span>
 <span class="ok">[WEB] http://127.0.0.1:8765 — filters: Project | Folder | Account (Alice, Bob)</span></div>`
   },
@@ -320,10 +321,10 @@ harnkit prereqs
       <h1>${L==='it'?'Verifica continua e report automatico':'Continuous Verification & Automatic Reporting'}</h1>
       <div class="grid">
         <div class="card"><h3>Report Automatico</h3><p>Ad ogni run (locale o GitHub Actions CI) genera <code>ltm/reports/test-report-latest.md</code> e <code>.json</code> con dettaglio per test e durata.</p></div>
-        <div class="card"><h3>Risultato Verificato</h3><p><code>verify_ai_kit.py</code> PASS · <code>ltm selftest</code> PASS · <code>MCP selftest</code> PASS · <strong>14/14 E2E &amp; Unit Test PASS</strong>.</p></div>
+        <div class="card"><h3>Risultato Verificato</h3><p><code>verify_ai_kit.py</code> PASS · <code>ltm selftest</code> PASS · <code>MCP selftest</code> PASS · <strong>15/15 E2E &amp; Unit Test PASS</strong> (incluso multi-utente Git).</p></div>
       </div>
       <div class="term"><span class="cmd">python scripts/test_report.py</span>
-<span class="ok"># Overall Verdict: PASS (14/14 PASS) -> ltm/reports/test-report-latest.md</span></div>`
+<span class="ok"># Overall Verdict: PASS (15/15 PASS) -> ltm/reports/test-report-latest.md</span></div>`
   }
 ];
 
