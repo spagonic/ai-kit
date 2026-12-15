@@ -1,6 +1,6 @@
-# AI-KIT Enterprise Tutorial & Video Demo
+# HARNKIT (formerly AI-KIT) Enterprise Tutorial & Demo
 
-> **Language:** English | [Italiano](enterprise-demo.it.md)
+> **Language:** English | [Italiano](enterprise-demo.it.md) | [Extended Deep-Dive Guide](deep-dive.md) | [Interactive Animated Walkthrough](https://spagonic.github.io/harnkit/demo/)
 
 ![AI-KIT Enterprise Demo](../assets/ai-kit-demo.gif)
 
@@ -27,22 +27,26 @@ Automatically provisioned:
 - `ai-kit.policy.json` (org policy enforced in CI)
 - `.mcp.json` and `.vscode/mcp.json` for `team-memory-mcp`
 
-## 2. Unified `ai-kit` Commands
+## 2. Unified `harnkit` Commands *(legacy `/ai-kit` alias active)*
 
 | Command | Action |
 |---|---|
-| `ai-kit help` | List all available commands |
-| `ai-kit prereqs` | OS prerequisite check + install guide |
-| `ai-kit local-doc` | Open LTM local docs/memory Web UI (`ltm_web.py`) |
-| `ai-kit shared-doc` | Open Git-backed shared team docs Web UI (`team_web.py`) |
-| `ai-kit backup` | Create backup (if `--reason`) & open Search/Purge Web UI (`backup_web.py`) |
-| `ai-kit version` | Show global vs workspace vs remote versions (read-only) |
-| `ai-kit update` | Apply updates to global skills & workspace(s) (`--scan-dir`, `--sync-policy`) |
-| `ai-kit observability` | Open NDJSON Logs Web UI (`observability_web.py`) |
-| `ai-kit hooks` | Install/status/uninstall Git `pre-commit` & `pre-push` hooks |
-| `ai-kit digest` | Team activity digest (`decisions`, `lessons`, `handoffs`) |
-| `ai-kit secret-scan` | Scan files or `--staged` Git diff for secrets/PII |
-| `ai-kit ci-check` | Full CI gate (`--strict --policy --scan-secrets`) |
+| `harnkit help` | List all available commands |
+| `harnkit prereqs` | OS prerequisite check + install guide |
+| `harnkit local-doc` | Open LTM local docs/memory Web UI (`ltm_web.py`) |
+| `harnkit shared-doc` | Open Git-backed shared team docs Web UI (`team_web.py`, with Git Account filter) |
+| `harnkit doc-merge` | Detect redundant, conflicting, or broken-link docs (`--shared`, `--apply`) |
+| `harnkit promote` | Promote local LTM checkpoint/concept to shared `docs/` |
+| `harnkit sync` | Check/sync global skills & harness wrapper provenance (`--apply`) |
+| `harnkit telemetry` | Read-only harness transcript telemetry (real API tokens, tool calls, skill usage) |
+| `harnkit backup` | Create backup (if `--reason`) & open Search/Purge Web UI (`backup_web.py`) |
+| `harnkit version` | Show global vs workspace vs remote versions (read-only) |
+| `harnkit update` | Apply updates to global skills & workspace(s) (`--scan-dir`, `--sync-policy`) |
+| `harnkit observability` | Open NDJSON Logs & Telemetry Web UI (`observability_web.py`) |
+| `harnkit hooks` | Install/status/uninstall Git `pre-commit` & `pre-push` hooks |
+| `harnkit digest` | Team activity digest (`decisions`, `lessons`, `handoffs`) |
+| `harnkit secret-scan` | Scan files or `--staged` Git diff for secrets/PII |
+| `harnkit ci-check` | Full CI gate (`--strict --policy --scan-secrets`) |
 
 ## 3. The 4 Web UIs — What You Can Do & How
 
@@ -90,9 +94,7 @@ All 4 local Web UIs bind strictly to `127.0.0.1` (zero external deps) and share 
   ai-kit sync                         # Verify global skills & harness wrapper provenance alignment
   ```
 
-## 4. 4-Minute Video Storyboard
+## 4. Automated Test Report & Interactive Walkthrough
 
-1. **0:00–0:45 — The Problem & Enterprise Setup**: unify fragmented `.cursorrules` / `CLAUDE.md` / `.kiro/` via `ai-kit setup . --profile enterprise`.
-2. **0:45–1:45 — Token Efficiency & LTM Continuity**: run `INIZIO SESSIONE` (`🦴` Caveman Mode) and browse checkpoints/conflicts in `ai-kit local-doc`.
-3. **1:45–3:00 — Team Sharing & Security**: record ADR in `team-memory-mcp`, view in `ai-kit shared-doc`, demonstrate `secret_guard.py` blocking a fake `ghp_` token + `ai-kit ci-check`.
-4. **3:00–4:00 — Backup Purge & Multi-Workspace Upgrades**: `ai-kit backup --reason "demo"` Web UI + `ai-kit version --scan-dir ~/projects` + `ai-kit update --scan-dir ~/projects`.
+- **Interactive Animated Walkthrough (10 chapters, ~7 min):** [https://spagonic.github.io/harnkit/demo/](https://spagonic.github.io/harnkit/demo/)
+- **Automated Test Report (`scripts/test_report.py`):** runs `verify_ai_kit.py`, `ltm.py selftest`, `server.py --selftest` (MCP `2024-11-05` + MCP 2.0 `2026-07-28` Level 1), and all 15 E2E/unit tests, writing `ltm/reports/test-report-latest.md` + CI `$GITHUB_STEP_SUMMARY`.

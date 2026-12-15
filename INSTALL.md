@@ -1,4 +1,4 @@
-# Installation Guide — AI-KIT (Step-by-Step)
+# Installation Guide — HARNKIT *(formerly AI-KIT)*
 
 > **Language:** English | [Italiano](INSTALL.it.md)
 
@@ -27,7 +27,7 @@ Operational guide to install **AI-KIT** (`ai-kit` + `caveman` + `team-memory-mcp
 ### Option 1 — From Git (recommended)
 ```bash
 git clone https://github.com/spagonic/harnkit.git
-cd ai-kit
+cd harnkit
 ```
 
 ### Option 2 — From Release ZIP (`ai-kit.zip`)
@@ -60,7 +60,7 @@ Download `harnkit.zip` from [GitHub Releases](https://github.com/spagonic/harnki
   cp -r ./ai-kit ./caveman ./team-memory-mcp "$HOME/.agents/skills/"
   ```
 
-### Install Global `ai-kit` Terminal Command & Verify
+### Install Global `harnkit` Terminal Command & Verify *(also installs `ai-kit` compatibility alias)*
 
 - **Windows (PowerShell)**:
   ```powershell

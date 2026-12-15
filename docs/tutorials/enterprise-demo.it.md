@@ -1,6 +1,6 @@
-# AI-KIT Enterprise Tutorial & Video Demo
+# HARNKIT (ex AI-KIT) Enterprise Tutorial & Demo
 
-> **Lingua:** [English](enterprise-demo.md) | Italiano
+> **Lingua:** [English](enterprise-demo.md) | Italiano | [Guida Estesa per Funzionalità](deep-dive.it.md) | [Walkthrough Interattivo Animato](https://spagonic.github.io/harnkit/demo/)
 
 ![AI-KIT Enterprise Demo](../assets/ai-kit-demo.gif)
 
@@ -28,21 +28,25 @@ Cosa viene creato automaticamente:
 - `ai-kit.policy.json` (policy di org verificabile in CI)
 - `.mcp.json` e `.vscode/mcp.json` per `team-memory-mcp`
 
-## 2. Comandi unificati `/ai-kit`
+## 2. Comandi unificati `/harnkit` *(alias `/ai-kit` attivo per compatibilità)*
 
 | Comando | Azione |
 |---|---|
-| `/ai-kit help` | Elenca tutti i comandi disponibili |
-| `/ai-kit local-doc` | Apre Web UI LTM locale (`ltm_web.py`) |
-| `/ai-kit shared-doc` | Apre Web UI docs condivisi su Git (`team_web.py`) |
-| `/ai-kit backup` | Esegue backup (se `--reason`) e apre Web UI ricerca/purge (`backup_web.py`) |
-| `ai-kit version` | Confronta versione global, workspace e remota (sola lettura) |
-| `ai-kit update` | Aggiorna skill globali e workspace (`--scan-dir`, `--sync-policy`) |
-| `ai-kit observability` | Apre Web UI log NDJSON (`observability_web.py`) |
-| `ai-kit hooks` | Installa/verifica/rimuove Git hooks `pre-commit` e `pre-push` |
-| `/ai-kit digest` | Riepilogo decisioni, lezioni e handoff del team |
-| `/ai-kit secret-scan` | Scansiona file o `--staged` per segreti/PII |
-| `/ai-kit ci-check` | Gate CI completo (`--strict --policy --scan-secrets`) |
+| `/harnkit help` | Elenca tutti i comandi disponibili |
+| `/harnkit local-doc` | Apre Web UI LTM locale (`ltm_web.py`) |
+| `/harnkit shared-doc` | Apre Web UI docs condivisi su Git (`team_web.py`, con filtro Account Git) |
+| `/harnkit doc-merge` | Rileva doc ridondanti, in conflitto o link `.md` rotti (`--shared`, `--apply`) |
+| `/harnkit promote` | Promuove un checkpoint/concetto LTM locale verso `docs/` condivisa |
+| `/harnkit sync` | Verifica/sincronizza skill globali e provenienza wrapper harness (`--apply`) |
+| `/harnkit telemetry` | Telemetria reale da transcript locali (token API, tool call, uso skill) |
+| `/harnkit backup` | Esegue backup (se `--reason`) e apre Web UI ricerca/purge (`backup_web.py`) |
+| `harnkit version` | Confronta versione global, workspace e remota (sola lettura) |
+| `harnkit update` | Aggiorna skill globali e workspace (`--scan-dir`, `--sync-policy`, banner rename) |
+| `harnkit observability` | Apre Web UI log NDJSON & Telemetria (`observability_web.py`) |
+| `harnkit hooks` | Installa/verifica/rimuove Git hooks `pre-commit` e `pre-push` |
+| `/harnkit digest` | Riepilogo decisioni, lezioni e handoff del team |
+| `/harnkit secret-scan` | Scansiona file o `--staged` per segreti/PII |
+| `/harnkit ci-check` | Gate CI completo (`--strict --policy --scan-secrets`) |
 
 ## 3. I 4 Web Server — Cosa puoi fare e come usarli
 
@@ -90,20 +94,7 @@ Tutte e 4 le Web UI girano in locale su `127.0.0.1` (zero dipendenze esterne) e 
   ai-kit sync                         # Verifica allineamento skill globali e provenienza wrapper harness
   ```
 
-## 4. Storyboard per Video Demo (4 minuti)
+## 4. Test Report Automatico & Walkthrough Interattivo
 
-### Scena 1 — Il problema (0:00 - 0:45)
-- Mostra un progetto con `.cursorrules`, `CLAUDE.md`, `.kiro/` disallineati e nessun contesto tra sessioni.
-- Esegui `ai_kit.py setup . --profile enterprise` e mostra la migrazione automatica con backup.
-
-### Scena 2 — Risparmio token & continuità LTM (0:45 - 1:45)
-- Scrivi `INIZIO SESSIONE` in chat: mostra check versione automatico, lettura LTM/docs e risposte compatte `🦴` Caveman Mode.
-- Lancia `/ai-kit local-doc` per mostrare ricerca checkpoint, conflitti e harmonize nella Web UI.
-
-### Scena 3 — Condivisione Team & Sicurezza Enterprise (1:45 - 3:00)
-- Mostra `team-memory-mcp`: registra una decisione (`team_record_decision`) e aprila con `/ai-kit shared-doc`.
-- Prova a inserire un token `ghp_...` finto e mostra il blocco automatico di `secret_guard.py` + `/ai-kit ci-check`.
-
-### Scena 4 — Backup Manager & Multi-Workspace Update (3:00 - 4:00)
-- Lancia `/ai-kit backup --reason "demo"` e mostra la Web UI ricerca/purge tra backup globali e locali.
-- Lancia `/ai-kit version --scan-dir ~/projects` + `/ai-kit update --scan-dir ~/projects` per mostrare l'aggiornamento centralizzato con dual-version tracking.
+- **Walkthrough Interattivo Animato (10 capitoli, ~7 min):** [https://spagonic.github.io/harnkit/demo/](https://spagonic.github.io/harnkit/demo/)
+- **Test Report Automatico (`scripts/test_report.py`):** esegue `verify_ai_kit.py`, `ltm.py selftest`, `server.py --selftest` (MCP `2024-11-05` + MCP 2.0 `2026-07-28` Livello 1) e tutti i 15 test E2E/unit, generando `ltm/reports/test-report-latest.md` + `$GITHUB_STEP_SUMMARY` in CI.

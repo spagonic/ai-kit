@@ -1,4 +1,4 @@
-# Guida all'Installazione — AI-KIT (Passo-Passo)
+# Guida all'Installazione — HARNKIT *(ex AI-KIT)*
 
 > **Lingua:** [English](INSTALL.md) | Italiano
 
@@ -28,7 +28,7 @@ Guida operativa per installare **AI-KIT** (`ai-kit` + `caveman` + `team-memory-m
 
 ```bash
 git clone https://github.com/spagonic/harnkit.git
-cd ai-kit
+cd harnkit
 ```
 
 ### Opzione 2 — Da pacchetto `ai-kit.zip`

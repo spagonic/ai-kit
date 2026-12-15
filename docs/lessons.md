@@ -65,3 +65,17 @@ Registro condiviso di bug non ovvi, problemi di ambiente, limitazioni di libreri
 - **Sintomo**: (1) `ai-kit update` aggiornava global skills al primo lancio e il workspace solo al secondo lancio; (2) i test E2E scrivevano centinaia di voci `Temp\ai-kit-e2e-*` nei log reali `~/.ai-kit-logs/`.
 - **Causa radice**: `workspace_outdated` veniva valutato prima di `apply_update()`, e `verify_ai_kit.py`/`test_ai_kit.py` lanciavano subprocessi senza isolare `AI_KIT_LOG_DIR`/`AI_KIT_LOG_DISABLE`.
 - **Soluzione / Workaround**: In `self_update.py` (v1.0.4) rivalutare `workspace_status` dopo `apply_update()` nello stesso comando; in `test_ai_kit.py` redirigere `AI_KIT_LOG_DIR` in temp dir e in `verify_ai_kit.py` passare `AI_KIT_LOG_DISABLE=1` a tutti i subprocessi.
+
+### [2026-12-15] Conflitti numerici mascherati da `IDENTICAL` e metadata ADR in `doc_merge` / `server.py`
+- **Autore**: Carlo S.
+- **Area**: `scripts/doc_merge.py` / `team-memory-mcp/server.py`
+- **Sintomo**: (1) Due sezioni uguali tranne la porta (`8080` vs `9090`) avevano `SequenceMatcher` > `0.92` e venivano classificate `IDENTICAL` invece di `CONFLICT`; (2) in `server.py` le righe metadati ADR (`Data`, `Autore`, `Stato`) diluivano la similarità sotto `0.35`.
+- **Causa radice**: Ordine di valutazione (`ratio >= 0.92` prima del check conflitti) e confronto sul blocco ADR grezzo incluse le righe metadati.
+- **Soluzione / Workaround**: Valutare `_has_conflicting_values()` prima di `IDENTICAL` in `doc_merge.py`; filtrare le righe metadati in `server.py._detect_section_conflicts()` e combinare `SequenceMatcher` con overlap sui token.
+
+### [2026-12-15] Link relativi a `.html` su GitHub mostrano il codice sorgente invece della pagina
+- **Autore**: Carlo S.
+- **Area**: `README.md` / `docs/demo/index.html` / GitHub Pages
+- **Sintomo**: Cliccando su `docs/demo/index.html` da GitHub.com si apriva il codice HTML grezzo.
+- **Causa radice**: GitHub Blob UI non esegue/renderizza file `.html` statici senza GitHub Pages.
+- **Soluzione / Workaround**: Abilitare GitHub Pages su `main` (`/docs`) e puntare i link della demo live a `https://spagonic.github.io/harnkit/demo/`.
