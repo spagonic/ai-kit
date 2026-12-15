@@ -24,19 +24,19 @@ Step-by-step tutorial & video storyboard: [docs/tutorials/enterprise-demo.md](do
 ### Quick 1-Line Install
 - **Linux / macOS**:
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/spagonic/ai-kit/main/install.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/spagonic/harnkit/main/install.sh | sh
   ```
 - **Windows (PowerShell)**:
   ```powershell
-  irm https://raw.githubusercontent.com/spagonic/ai-kit/main/install.ps1 | iex
+  irm https://raw.githubusercontent.com/spagonic/harnkit/main/install.ps1 | iex
   ```
 
 ### Manual Setup
 
-1. **Download AI-KIT** — clone this repo or download `ai-kit.zip` from [GitHub Releases](https://github.com/spagonic/ai-kit/releases):
+1. **Download HARNKIT** — clone this repo or download `harnkit.zip` from [GitHub Releases](https://github.com/spagonic/harnkit/releases):
    ```bash
-   git clone https://github.com/spagonic/ai-kit.git
-   cd ai-kit
+   git clone https://github.com/spagonic/harnkit.git
+   cd harnkit
    ```
 2. **Check prerequisites**:
    ```bash

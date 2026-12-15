@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """self_update.py — Check for AI-KIT updates on GitHub and auto-update skills & projects.
 
-Stdlib-only updater for AI-KIT (default repo: spagonic/ai-kit, branch: main).
+Stdlib-only updater for HARNKIT (formerly AI-KIT; default repo: spagonic/harnkit, branch: main).
 Works for public GitHub repos out of the box (or private repos with --token / GITHUB_TOKEN).
 
 Examples:
@@ -27,7 +27,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-DEFAULT_REPO = "spagonic/ai-kit"
+DEFAULT_REPO = "spagonic/harnkit"
 DEFAULT_BRANCH = "main"
 RELEASE_FILE = ".installed-release.json"
 

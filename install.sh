@@ -1,9 +1,9 @@
 #!/usr/bin/env sh
 # One-line AI-KIT installer for macOS & Linux:
-#   curl -fsSL https://raw.githubusercontent.com/spagonic/ai-kit/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/spagonic/harnkit/main/install.sh | sh
 set -eu
 
-REPO="${AI_KIT_REPO:-spagonic/ai-kit}"
+REPO="${AI_KIT_REPO:-spagonic/harnkit}"
 BRANCH="${AI_KIT_BRANCH:-main}"
 ZIP_URL="https://github.com/${REPO}/raw/${BRANCH}/dist/ai-kit.zip"
 SKILLS_ROOT="${HOME}/.agents/skills"

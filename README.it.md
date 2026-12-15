@@ -23,11 +23,11 @@ Guida passo-passo e storyboard completo: [docs/tutorials/enterprise-demo.it.md](
 ### Installazione rapida 1-riga
 - **Linux / macOS**:
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/spagonic/ai-kit/main/install.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/spagonic/harnkit/main/install.sh | sh
   ```
 - **Windows (PowerShell)**:
   ```powershell
-  irm https://raw.githubusercontent.com/spagonic/ai-kit/main/install.ps1 | iex
+  irm https://raw.githubusercontent.com/spagonic/harnkit/main/install.ps1 | iex
   ```
 
 ### Installazione manuale
@@ -35,7 +35,7 @@ Guida passo-passo e storyboard completo: [docs/tutorials/enterprise-demo.it.md](
 1. **Scarica AI-KIT ed entra nella cartella**: clona questo repository oppure estrai `dist/ai-kit.zip`:
    - **Da Git (PowerShell / Bash)**:
      ```bash
-     git clone https://github.com/spagonic/ai-kit.git
+     git clone https://github.com/spagonic/harnkit.git
      cd ai-kit
      ```
    - **Da ZIP**: estrai `dist/ai-kit.zip` in una cartella (es. `C:\temp\ai-kit-dist`) ed entra in quella cartella (`cd C:\temp\ai-kit-dist`).
@@ -233,7 +233,7 @@ AI-KIT/
 
 ### Aggiornamento automatico del kit (da GitHub pubblico)
 ```bash
-# Controlla se ci sono aggiornamenti su GitHub (spagonic/ai-kit):
+# Controlla se ci sono aggiornamenti su GitHub (spagonic/harnkit):
 python "$HOME/.agents/skills/ai-kit/scripts/self_update.py" --check
 
 # Scarica e aggiorna le skill globali + riallinea tutti i progetti in una cartella:

@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
 One-line AI-KIT installer for Windows PowerShell:
-  irm https://raw.githubusercontent.com/spagonic/ai-kit/main/install.ps1 | iex
+  irm https://raw.githubusercontent.com/spagonic/harnkit/main/install.ps1 | iex
 #>
 $ErrorActionPreference = 'Stop'
 
-$Repo = if ($env:AI_KIT_REPO) { $env:AI_KIT_REPO } else { 'spagonic/ai-kit' }
+$Repo = if ($env:AI_KIT_REPO) { $env:AI_KIT_REPO } else { 'spagonic/harnkit' }
 $Branch = if ($env:AI_KIT_BRANCH) { $env:AI_KIT_BRANCH } else { 'main' }
 $ZipUrl = "https://github.com/$Repo/raw/$Branch/dist/ai-kit.zip"
 $SkillsRoot = Join-Path $env:USERPROFILE '.agents\skills'

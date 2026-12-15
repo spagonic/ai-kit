@@ -10,11 +10,11 @@
 
 ```bash
 # Linux / macOS
-curl -fsSL https://raw.githubusercontent.com/spagonic/ai-kit/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/spagonic/harnkit/main/install.sh | sh
 ```
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/spagonic/ai-kit/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/spagonic/harnkit/main/install.ps1 | iex
 ```
 Verify prerequisites and global skills:
 ```bash

@@ -21,17 +21,17 @@ Operational guide to install **AI-KIT** (`ai-kit` + `caveman` + `team-memory-mcp
 ## Step 2 — Download AI-KIT
 
 ### Option 0 — 1-Line Installer (fastest)
-- **Linux / macOS**: `curl -fsSL https://raw.githubusercontent.com/spagonic/ai-kit/main/install.sh | sh`
-- **Windows (PowerShell)**: `irm https://raw.githubusercontent.com/spagonic/ai-kit/main/install.ps1 | iex`
+- **Linux / macOS**: `curl -fsSL https://raw.githubusercontent.com/spagonic/harnkit/main/install.sh | sh`
+- **Windows (PowerShell)**: `irm https://raw.githubusercontent.com/spagonic/harnkit/main/install.ps1 | iex`
 
 ### Option 1 — From Git (recommended)
 ```bash
-git clone https://github.com/spagonic/ai-kit.git
+git clone https://github.com/spagonic/harnkit.git
 cd ai-kit
 ```
 
 ### Option 2 — From Release ZIP (`ai-kit.zip`)
-Download `ai-kit.zip` from [GitHub Releases](https://github.com/spagonic/ai-kit/releases) and extract it:
+Download `harnkit.zip` from [GitHub Releases](https://github.com/spagonic/harnkit/releases) and extract it:
 - **Windows (PowerShell)**:
   ```powershell
   Expand-Archive -Path ".\ai-kit.zip" -DestinationPath "C:\temp\ai-kit-dist" -Force

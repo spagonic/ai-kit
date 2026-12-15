@@ -21,13 +21,13 @@ Guida operativa per installare **AI-KIT** (`ai-kit` + `caveman` + `team-memory-m
 ## Fase 2 — Scarica AI-KIT ed entra nella cartella
 
 ### Opzione 0 — Installer 1-riga (più veloce)
-- **Linux / macOS**: `curl -fsSL https://raw.githubusercontent.com/spagonic/ai-kit/main/install.sh | sh`
-- **Windows (PowerShell)**: `irm https://raw.githubusercontent.com/spagonic/ai-kit/main/install.ps1 | iex`
+- **Linux / macOS**: `curl -fsSL https://raw.githubusercontent.com/spagonic/harnkit/main/install.sh | sh`
+- **Windows (PowerShell)**: `irm https://raw.githubusercontent.com/spagonic/harnkit/main/install.ps1 | iex`
 
 ### Opzione 1 — Da Git (consigliata)
 
 ```bash
-git clone https://github.com/spagonic/ai-kit.git
+git clone https://github.com/spagonic/harnkit.git
 cd ai-kit
 ```
 
@@ -173,7 +173,7 @@ Opzioni CLI: `--team-git-url`, `--team-branch`, `--team-subdir`, `--author`, `--
 ## Aggiornamento automatico (quando il repo GitHub è pubblico)
 
 ```bash
-# 1. Controlla se esiste una nuova versione su GitHub (spagonic/ai-kit):
+# 1. Controlla se esiste una nuova versione su GitHub (spagonic/harnkit):
 python "$HOME/.agents/skills/ai-kit/scripts/self_update.py" --check
 
 # 2. Aggiorna le skill globali e riallinea eventuali progetti esistenti:
