@@ -1,8 +1,8 @@
-# AI-KIT — Guida Estesa & Demo Dettagliata per Ogni Funzionalità
+# HARNKIT (ex AI-KIT) — Guida Estesa & Demo Dettagliata per Ogni Funzionalità
 
 > **Lingua:** [English](deep-dive.md) | Italiano | [Walkthrough Interattivo Animato](https://spagonic.github.io/harnkit/demo/)
 
-![Architettura AI-KIT](../assets/ai-kit-architecture-hero.jpg)
+![Architettura HARNKIT](../assets/ai-kit-architecture-hero.jpg)
 
 ---
 
@@ -18,8 +18,8 @@ irm https://raw.githubusercontent.com/spagonic/harnkit/main/install.ps1 | iex
 ```
 Verifica prerequisiti e versione:
 ```bash
-ai-kit prereqs
-ai-kit version
+harnkit prereqs
+harnkit version
 ```
 
 ---
@@ -27,7 +27,7 @@ ai-kit version
 ## 2. Istanziazione su Progetto Nuovo o Esistente
 
 ```bash
-ai-kit setup /percorso/progetto --profile enterprise
+harnkit setup /percorso/progetto --profile enterprise
 ```
 - **Nessuna sovrascrittura:** i file `.md` già presenti in `docs/` restano intatti; aggiunge solo i template mancanti.
 - **Backup preventivo** in `.ai-kit-backup/` prima di modificare `AGENTS.md`, `CLAUDE.md` o `.github/copilot-instructions.md`.
@@ -37,7 +37,7 @@ ai-kit setup /percorso/progetto --profile enterprise
 
 ## 3. Ciclo di Sessione & Risparmio Token (`INIZIO SESSIONE` / `FINE SESSIONE`)
 
-- **`INIZIO SESSIONE` / `SESSION START`**: controlla versione AI-KIT (TTL 12h), legge `ltm/runtime/last-recall.md` e `docs/`, scarica aggiornamenti live `team-memory` (`team_recall`) ed esegue `doc-merge --shared` per segnalare novità/conflitti dei colleghi.
+- **`INIZIO SESSIONE` / `SESSION START`**: controlla versione HARNKIT (TTL 12h), legge `ltm/runtime/last-recall.md` e `docs/`, scarica aggiornamenti live `team-memory` (`team_recall`) ed esegue `doc-merge --shared` per segnalare novità/conflitti dei colleghi.
 - **`FINE SESSIONE` / `SESSION END`**: mostra una lista unica pre-classificata `[LOCAL]` vs `[SHARED]` per conferma in blocco, aggiorna `docs/` / `team-memory`, salva checkpoint LTM + `regenerate`, pulisce `tmp/` e verifica backup >7 giorni.
 - **Caveman Mode (`🦴`)**: elimina prosa superflua mantenendo esatti path, simboli, errori e codice.
 
@@ -49,7 +49,7 @@ ai-kit setup /percorso/progetto --profile enterprise
 
 ### Promuovere un concetto LTM locale verso `docs/` condivisa
 ```bash
-ai-kit promote --id chk_001 --target docs/decisions.md
+harnkit promote --id chk_001 --target docs/decisions.md
 ```
 1. Scansiona il testo con `secret_guard.py` (blocca segreti/PII).
 2. Verifica eventuali conflitti contro `docs/decisions.md`.
@@ -57,8 +57,8 @@ ai-kit promote --id chk_001 --target docs/decisions.md
 
 ### Rilevare e unire doc ridondanti, in conflitto o link rotti (`doc-merge`)
 ```bash
-ai-kit doc-merge --shared           # Solo analisi (IDENTICAL, REDUNDANT, CONFLICT, BROKEN_LINK)
-ai-kit doc-merge --shared --apply   # Backup + collassa IDENTICAL conservando tutti gli autori
+harnkit doc-merge --shared           # Solo analisi (IDENTICAL, REDUNDANT, CONFLICT, BROKEN_LINK)
+harnkit doc-merge --shared --apply   # Backup + collassa IDENTICAL conservando tutti gli autori
 ```
 - **Conflict check live:** anche `ltm.py checkpoint` e `team-memory-mcp` (`team_record_decision`, `team_record_lesson`) segnalano conflitti in tempo reale alla scrittura.
 
@@ -69,17 +69,17 @@ ai-kit doc-merge --shared --apply   # Backup + collassa IDENTICAL conservando tu
 - **MCP 2.0 (`2026-07-28`) Livello 1**: `team-memory-mcp/server.py` supporta `server/discover` stateless, negoziazione `_meta.protocolVersion` e hint `ttlMs` su `tools/list`, restando retrocompatibile con `initialize` (`2024-11-05`).
 - **Web UI condivisa con Filtro Account**:
   ```bash
-  ai-kit shared-doc --pull
+  harnkit shared-doc --pull
   ```
   Filtra i documenti per **Progetto**, **Cartella** e **Account Git** (`#authorFilter`).
 
 ---
 
-## 6. Allineamento & Provenienza Harness (`ai-kit sync`)
+## 6. Allineamento & Provenienza Harness (`harnkit sync`)
 
 ```bash
-ai-kit sync          # Solo verifica: ALIGNED / DRIFT / MISSING
-ai-kit sync --apply  # Sincronizza skill globali e appone marker provenienza sui wrapper
+harnkit sync          # Solo verifica: ALIGNED / DRIFT / MISSING
+harnkit sync --apply  # Sincronizza skill globali e appone marker provenienza sui wrapper
 ```
 
 ---
@@ -90,17 +90,17 @@ ai-kit sync --apply  # Sincronizza skill globali e appone marker provenienza sui
 
 - **Git Hooks & Gate CI:**
   ```bash
-  ai-kit hooks install
-  ai-kit ci-check
+  harnkit hooks install
+  harnkit ci-check
   ```
 - **Backup Esterni:**
   ```bash
-  ai-kit backup --reason "pre-refactor"
+  harnkit backup --reason "pre-refactor"
   ```
 - **Telemetria Reale da Transcript** (read-only su Claude Code, Codex, Kiro, Copilot, Antigravity — non salva mai prompt):
   ```bash
-  ai-kit telemetry
-  ai-kit observability   # Web UI con barra Telemetria Harness reale + ricerca/purge log NDJSON
+  harnkit telemetry
+  harnkit observability   # Web UI con barra Telemetria Harness reale + ricerca/purge log NDJSON
   ```
 - **Test Report Automatico** (generato sempre in `ltm/reports/test-report-latest.md` e `.json`, più `$GITHUB_STEP_SUMMARY` in CI):
   ```bash
