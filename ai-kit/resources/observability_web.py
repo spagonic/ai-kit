@@ -175,13 +175,27 @@ HTML_TEMPLATE = r"""<!doctype html>
   .b-error { background:#7f1d1d; color:#fca5a5; }
   .b-interrupted { background:#78350f; color:#fcd34d; }
   .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; color:var(--muted); word-break:break-all; }
+  .tel-panel { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .tel-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
+  .tel-head h2 { margin:0; font-size:14px; color:var(--accent); letter-spacing:.03em; }
+  .tel-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:12px; }
+  .tel-kpi { background:#0b1220; border:1px solid var(--border); border-radius:8px; padding:10px 12px; }
+  .tel-kpi span { display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .tel-kpi b { display:block; font-size:18px; margin-top:4px; color:var(--text); }
+  .tel-charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; }
+  .tel-chart { background:#0b1220; border:1px solid var(--border); border-radius:8px; padding:10px 12px; }
+  .tel-chart h3 { margin:0 0 8px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .bar-row { display:grid; grid-template-columns:110px 1fr 70px; align-items:center; gap:8px; font-size:12px; margin-bottom:6px; }
+  .bar-track { height:8px; background:#1e293b; border-radius:999px; overflow:hidden; }
+  .bar-fill { height:100%; border-radius:999px; background:linear-gradient(90deg,#38bdf8,#10b981); transition:width .3s ease; }
+  .bar-fill.violet { background:linear-gradient(90deg,#8b5cf6,#38bdf8); }
 </style>
 </head>
 <body>
 <header>
   <div class="hdr-left">
     <button id="btn-sb" onclick="toggleSidebar()" aria-expanded="true" aria-controls="sidebar" aria-label="Toggle filters">&#9776;</button>
-    <h1>AI-KIT Observability</h1>
+    <h1>HARNKIT Observability &amp; Telemetry</h1>
   </div>
   <div class="stats">
     <span>Total: <b id="st-total">0</b></span>
@@ -233,7 +247,21 @@ HTML_TEMPLATE = r"""<!doctype html>
         <button class="danger" onclick="deleteSelected()" id="btn-del">Delete selected</button>
       </div>
     </div>
-    <div id="telemetry-bar" class="meta" style="margin-bottom:10px;padding:8px 12px;border:1px solid var(--border);border-radius:6px;background:var(--panel);"></div>
+    <section id="telemetry-panel" class="tel-panel" aria-label="Harness Telemetry">
+      <div class="tel-head">
+        <h2 id="tel-title">Harness Telemetry (Real Transcripts)</h2>
+        <select id="tel-days" onchange="loadTelemetry(this.value)" aria-label="Telemetry window">
+          <option value="7">7d</option>
+          <option value="30" selected>30d</option>
+          <option value="90">90d</option>
+        </select>
+      </div>
+      <div class="tel-kpis" id="tel-kpis"></div>
+      <div class="tel-charts">
+        <div class="tel-chart"><h3 id="tel-prov-lbl">Tool Calls by Harness</h3><div id="tel-providers"></div></div>
+        <div class="tel-chart"><h3 id="tel-skill-lbl">Skill Activations</h3><div id="tel-skills"></div></div>
+      </div>
+    </section>
     <div class="table-wrapper" tabindex="0" role="region" aria-label="Observability logs">
     <table>
     <thead>
@@ -382,14 +410,35 @@ async function clearAll() {
 });
 populateFilters();
 render();
-fetch('/api/telemetry?days=30').then(r => r.json()).then(t => {
-  if (!t || !t.totals) return;
-  const tot = t.totals;
-  const sk = Object.entries(t.skills || {}).map(([k, v]) => `${k}:${v}`).join(' · ') || 'none';
-  document.getElementById('telemetry-bar').textContent =
-    `Harness Telemetry (${t.window_days}d): ${tot.sessions} sessions · ${tot.tool_calls} tool calls · ` +
-    `in=${tot.input_tokens} out=${tot.output_tokens} cache=${tot.cache_read_tokens} tokens · skills [${sk}]`;
-}).catch(() => {});
+function fmtNum(n) { return Number(n || 0).toLocaleString(); }
+function loadTelemetry(days) {
+  fetch(`/api/telemetry?days=${encodeURIComponent(days || 30)}`).then(r => r.json()).then(t => {
+    if (!t || !t.totals) return;
+    const tot = t.totals;
+    document.getElementById('tel-kpis').innerHTML = `
+      <div class="tel-kpi"><span>Sessions</span><b>${fmtNum(tot.sessions)}</b></div>
+      <div class="tel-kpi"><span>Tool Calls</span><b>${fmtNum(tot.tool_calls)} <small style="font-size:11px;color:var(--muted)">(${tot.errors} err)</small></b></div>
+      <div class="tel-kpi"><span>API Tokens (In / Out)</span><b>${fmtNum(tot.input_tokens)} / ${fmtNum(tot.output_tokens)}</b></div>
+      <div class="tel-kpi"><span>Cache Read Tokens</span><b>${fmtNum(tot.cache_read_tokens)}</b></div>`;
+    const activeProvs = (t.providers || []).filter(p => p.sessions > 0 || p.tool_calls > 0);
+    const maxCalls = Math.max(1, ...activeProvs.map(p => p.tool_calls || 0));
+    document.getElementById('tel-providers').innerHTML = activeProvs.length
+      ? activeProvs.map(p => {
+          const pct = Math.max(4, Math.round((p.tool_calls / maxCalls) * 100));
+          return `<div class="bar-row"><span>${esc(p.provider)}</span><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div><span style="text-align:right">${fmtNum(p.tool_calls)}</span></div>`;
+        }).join('')
+      : '<div class="meta">No local transcripts in window.</div>';
+    const skills = Object.entries(t.skills || {}).sort((a, b) => b[1] - a[1]);
+    const maxSk = Math.max(1, ...skills.map(s => s[1]));
+    document.getElementById('tel-skills').innerHTML = skills.length
+      ? skills.map(([k, v]) => {
+          const pct = Math.max(4, Math.round((v / maxSk) * 100));
+          return `<div class="bar-row"><span>${esc(k)}</span><div class="bar-track"><div class="bar-fill violet" style="width:${pct}%"></div></div><span style="text-align:right">${fmtNum(v)}</span></div>`;
+        }).join('')
+      : '<div class="meta">No skill hits in window.</div>';
+  }).catch(() => {});
+}
+loadTelemetry(30);
 </script>
 </body>
 </html>

@@ -961,6 +961,10 @@ class AIKitEnterpriseTests(unittest.TestCase):
             self.assertEqual(tel["skills"].get("caveman"), 1)
             self.assertEqual(tel["skills"].get("ai-kit"), 1)
 
+            import observability_web  # noqa: WPS433
+            self.assertIn('id="telemetry-panel"', observability_web.HTML_TEMPLATE)
+            self.assertIn('/api/telemetry', observability_web.HTML_TEMPLATE)
+
     def test_e2e_multi_user_shared_git_and_conflicts(self) -> None:
         sys.path.insert(0, str(ROOT / "scripts"))
         sys.path.insert(0, str(ROOT / "team-memory-mcp"))

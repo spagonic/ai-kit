@@ -398,6 +398,14 @@ def main(argv: list[str] | None = None) -> int:
         return _run([sys.executable, str(sync_py), *s_args], cwd=proj, lang=lang)
 
     if cmd == "telemetry":
+        if "--web" in rest:
+            obs_web = proj / "scripts" / "observability_web.py"
+            if not obs_web.is_file():
+                obs_web = RESOURCES_DIR / "observability_web.py"
+            w_args = [a for a in rest if a != "--web"]
+            if "--lang" not in w_args:
+                w_args = ["--lang", lang, *w_args]
+            return _run([sys.executable, str(obs_web), *w_args], cwd=proj, lang=lang)
         tel_py = proj / "scripts" / "transcript_telemetry.py"
         if not tel_py.is_file():
             tel_py = RESOURCES_DIR / "transcript_telemetry.py"

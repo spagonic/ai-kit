@@ -19,7 +19,7 @@ from typing import Any
 
 MAX_LINE_BYTES = 8 * 1024 * 1024
 DEFAULT_DAYS = 30
-KNOWN_SKILLS = ("ai-kit", "caveman", "team-memory-mcp", "team-memory")
+KNOWN_SKILLS = ("harnkit", "ai-kit", "caveman", "team-memory-mcp", "team-memory")
 
 
 def _safe_int(val: Any) -> int:
