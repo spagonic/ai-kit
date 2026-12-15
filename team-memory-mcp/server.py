@@ -379,10 +379,14 @@ class GitMemoryBackend:
             text = text.rstrip() + "\n" + index_row + "\n"
         text = text.rstrip() + "\n" + entry
 
+        conflicts = self._detect_section_conflicts(f"{safe_title} {decision}", dec_file)
         dec_file.write_text(text, encoding="utf-8")
         rel = str(dec_file.relative_to(self.cache_dir)).replace("\\", "/")
         sha = self.commit_and_push(list(dict.fromkeys([*created, rel])), f"docs(adr): add {adr_id} - {safe_title[:60]}")
-        return {"id": adr_id, "file": rel, "commit": sha}
+        res = {"id": adr_id, "file": rel, "commit": sha}
+        if conflicts:
+            res["conflicts"] = conflicts
+        return res
 
     def record_lesson(
         self,
@@ -411,10 +415,49 @@ class GitMemoryBackend:
             f"- **Causa radice**: {redact_secrets(root_cause.strip())}\n"
             f"- **Soluzione / Workaround**: {redact_secrets(workaround.strip())}\n"
         )
+        conflicts = self._detect_section_conflicts(f"{safe_title} {workaround}", les_file)
         les_file.write_text(text.rstrip() + "\n" + entry, encoding="utf-8")
         rel = str(les_file.relative_to(self.cache_dir)).replace("\\", "/")
         sha = self.commit_and_push(list(dict.fromkeys([*created, rel])), f"docs(lesson): {safe_title[:60]}")
-        return {"title": safe_title, "file": rel, "commit": sha}
+        res = {"title": safe_title, "file": rel, "commit": sha}
+        if conflicts:
+            res["conflicts"] = conflicts
+        return res
+
+    @staticmethod
+    def _detect_section_conflicts(candidate: str, md_path: Path) -> list[dict[str, Any]]:
+        """Detect opposing values or polarity against existing sections in decisions/lessons."""
+        if not md_path.is_file():
+            return []
+        import difflib
+        raw = md_path.read_text(encoding="utf-8", errors="replace")
+        blocks = re.split(r"(?m)^###\s+", raw)
+        cand_low = candidate.lower()
+        cand_words = {w for w in re.findall(r"\b\w{3,}\b", cand_low)}
+        cand_vals = set(re.findall(r"\b(?:\d+(?:\.\d+)?|true|false|enabled|disabled|on|off)\b", cand_low))
+        cand_neg = bool(set(re.findall(r"\b\w+\b", cand_low)) & {"never", "no", "not", "forbidden", "mai", "vietato", "non"})
+        cand_pos = bool(set(re.findall(r"\b\w+\b", cand_low)) & {"always", "must", "required", "enabled", "sempre", "obbligatorio"})
+        hits: list[dict[str, Any]] = []
+        for blk in blocks[1:]:
+            lines = blk.splitlines()
+            first_line = lines[0].strip() if lines else ""
+            # Filter out metadata lines so dates/authors don't dilute similarity or cause false numeric diffs
+            content_lines = [
+                ln for ln in lines
+                if not ln.strip().startswith(("<!--", "- **Data**:", "- **Autore**:", "- **Stato**:", "- **Alternative"))
+            ]
+            blk_low = "\n".join(content_lines).lower()
+            blk_words = {w for w in re.findall(r"\b\w{3,}\b", blk_low)}
+            overlap = len(cand_words & blk_words) / max(1, min(len(cand_words), len(blk_words)))
+            ratio = max(difflib.SequenceMatcher(None, cand_low, blk_low).ratio(), overlap)
+            if ratio < 0.35:
+                continue
+            blk_vals = set(re.findall(r"\b(?:\d+(?:\.\d+)?|true|false|enabled|disabled|on|off)\b", blk_low))
+            blk_neg = bool(set(re.findall(r"\b\w+\b", blk_low)) & {"never", "no", "not", "forbidden", "mai", "vietato", "non"})
+            blk_pos = bool(set(re.findall(r"\b\w+\b", blk_low)) & {"always", "must", "required", "enabled", "sempre", "obbligatorio"})
+            if (cand_vals and blk_vals and cand_vals != blk_vals) or (cand_neg and blk_pos and not blk_neg) or (blk_neg and cand_pos and not cand_neg):
+                hits.append({"existing": first_line, "similarity": round(ratio, 3)})
+        return hits
 
     def publish_handoff(
         self,

@@ -324,6 +324,7 @@ def apply_update(skills_root: Path, zip_url: str, remote_version: str, remote_sh
 
         backup_dir = backup_skills(skills_root)
         prev_meta = read_installed_meta(skills_root)
+        prev_version = parse_local_version(skills_root) or str(prev_meta.get("version") or "0.0.0")
         skills_root.mkdir(parents=True, exist_ok=True)
 
         # Clean extract into staging temp inside skills_root, then replace target folders
@@ -356,14 +357,43 @@ def apply_update(skills_root: Path, zip_url: str, remote_version: str, remote_sh
             if staging.exists():
                 shutil.rmtree(staging, ignore_errors=True)
 
+    def _ver_tuple(v: str) -> tuple[int, ...]:
+        parts = []
+        for p in re.findall(r"\d+", v or ""):
+            parts.append(int(p))
+        return tuple(parts) if parts else (0,)
+
+    # Ensure harnkit global skill mirror exists alongside ai-kit
+    ak_dest = skills_root / "ai-kit"
+    hk_dest = skills_root / "harnkit"
+    if ak_dest.is_dir():
+        if hk_dest.exists():
+            shutil.rmtree(hk_dest)
+        shutil.copytree(ak_dest, hk_dest)
+
+    new_version = parse_local_version(skills_root) or remote_version
     meta = {
         **prev_meta,
-        "version": parse_local_version(skills_root) or remote_version,
+        "brand": "HARNKIT",
+        "previous_brand": "AI-KIT",
+        "version": new_version,
         "sha": remote_sha,
         "updated_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
     }
     _write_release_meta(skills_root, meta)
-    return {"updated_dirs": updated_dirs, "backup_dir": backup_dir, "installed": meta}
+    out: dict[str, Any] = {"updated_dirs": updated_dirs, "backup_dir": backup_dir, "installed": meta}
+    if _ver_tuple(prev_version) < (1, 1, 0) and _ver_tuple(new_version) >= (1, 1, 0):
+        banner = (
+            "====================================================================\n"
+            "  NOTICE: AI-KIT has been renamed to HARNKIT (v1.1.0+)!\n"
+            "  New CLI command : harnkit <command>  (run `harnkit install-cli`)\n"
+            "  New chat command: /harnkit <command>\n"
+            "  (`ai-kit` remains active as a temporary compatibility alias.)\n"
+            "===================================================================="
+        )
+        out["rename_banner"] = banner
+        print(banner, file=sys.stderr)
+    return out
 
 
 def sync_org_policy(project: Path, policy_url: str = "", token: str = "") -> dict[str, Any]:
@@ -529,6 +559,8 @@ def main() -> int:
 
     upgraded = upgrade_projects(skills_root, project_targets, args.scan_dir, wizard_mode=args.wizard_mode, sync_policy=True, token=args.token) if (project_targets or args.scan_dir) else []
     out_payload: dict[str, Any] = {"status": "updated", "check": info, "applied": applied, "upgraded_projects": upgraded}
+    if isinstance(applied, dict) and applied.get("rename_banner"):
+        out_payload["rename_banner"] = applied["rename_banner"]
     if args.project is not None:
         ws_after = workspace_status(args.project, effective_global_ver)
         out_payload["workspace_after"] = ws_after

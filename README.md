@@ -1,4 +1,4 @@
-# AI-KIT — Harness-Independent Workspace, Enterprise Docs & Live Team Memory
+# HARNKIT *(formerly AI-KIT)* — Harness-Independent Workspace, Enterprise Docs & Live Team Memory
 
 > **Language:** English | [Italiano](README.it.md)
 
@@ -13,7 +13,7 @@ A **zero-dependency** (Python 3.10+ stdlib-only), cross-OS (**Windows / macOS / 
 
 ![AI-KIT Enterprise Demo](docs/assets/ai-kit-demo.gif)
 
-Step-by-step tutorial & video storyboard: [docs/tutorials/enterprise-demo.md](docs/tutorials/enterprise-demo.md) ([Italiano](docs/tutorials/enterprise-demo.it.md)).
+Step-by-step tutorial & video storyboard: [docs/tutorials/enterprise-demo.md](docs/tutorials/enterprise-demo.md) ([Italiano](docs/tutorials/enterprise-demo.it.md)) · Extended Feature-by-Feature Guide: [docs/tutorials/deep-dive.md](docs/tutorials/deep-dive.md) ([Italiano](docs/tutorials/deep-dive.it.md)) · [Interactive Animated Walkthrough](docs/demo/index.html).
 
 ---
 
@@ -106,8 +106,10 @@ Run `ai-kit <command>` from any terminal, or type `/ai-kit <command>` in chat:
 | `ai-kit ci-check` | CI/PR gate (`--strict --policy --scan-secrets`) |
 | `ai-kit secret-scan` | Scan files or `--staged` Git diff for secrets/PII (`secret_guard.py`) |
 | `ai-kit digest` | Print shared team activity digest (`decisions`, `lessons`, `handoffs`) |
-| `ai-kit doc-merge` | Detect redundant/conflicting docs & merge safely (`--shared`, `--apply`) |
+| `ai-kit doc-merge` | Detect redundant/conflicting/broken-link docs & merge safely (`--shared`, `--apply`) |
 | `ai-kit promote` | Promote local LTM checkpoint/concept to shared docs (`--id`, `--target`) |
+| `ai-kit sync` | Check/sync global skills & harness alignment with provenance (`--apply`) |
+| `ai-kit telemetry` | Read-only harness transcript telemetry (real API tokens, tool calls, skill usage) |
 | `ai-kit ltm <args>` | Pass-through to LTM CLI (`health`, `search`, `sessions`, `harmonize`) |
 | `ai-kit mcp-probe` | Probe live MCP servers configured in `.mcp.json` |
 | `ai-kit install-cli` | Install global `ai-kit` terminal shim (`WindowsApps`/`$PROFILE` or `~/.local/bin`) |

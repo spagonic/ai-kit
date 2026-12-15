@@ -223,6 +223,55 @@ def _has_conflicting_values(text_a: str, text_b: str) -> tuple[bool, str]:
     return False, ""
 
 
+MD_LINK_RE = re.compile(r"\[[^\]]+\]\(([^)\s]+\.md)(?:#[^)]*)?\)")
+
+
+def _check_broken_links(md_file: Path, label_root: Path) -> list[MergeFinding]:
+    """Detect broken relative .md links inside a Markdown file (ignoring fenced code blocks)."""
+    broken: list[MergeFinding] = []
+    rel = _safe_rel(md_file, label_root)
+    in_fence = False
+    for idx, line in enumerate(md_file.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        for m in MD_LINK_RE.finditer(line):
+            target = m.group(1)
+            if target.startswith(("http://", "https://", "file://", "mailto:", "#")):
+                continue
+            resolved = (md_file.parent / target).resolve()
+            if not resolved.exists():
+                broken.append(
+                    MergeFinding(
+                        kind="BROKEN_LINK",
+                        similarity=0.0,
+                        reason=f"Broken markdown link to '{target}' at line {idx}",
+                        section_a={"file": rel, "heading": f"line {idx}", "authors": []},
+                    )
+                )
+    return broken
+
+
+def detect_text_conflicts(candidate: str, existing_items: list[tuple[str, str]]) -> list[dict[str, Any]]:
+    """Compare candidate text against (label, text) items for potential conflicts."""
+    norm_cand = _normalize_text(candidate)
+    if len(norm_cand) < 15:
+        return []
+    hits: list[dict[str, Any]] = []
+    for label, text in existing_items:
+        norm_ex = _normalize_text(text)
+        if len(norm_ex) < 15:
+            continue
+        ratio = difflib.SequenceMatcher(None, norm_cand, norm_ex).ratio()
+        is_conf, reason = _has_conflicting_values(candidate, text)
+        if is_conf and ratio >= 0.40:
+            hits.append({"target": label, "similarity": round(ratio, 3), "reason": reason})
+    return hits
+
+
 def _collect_markdown_files(docs_dir: Path) -> list[Path]:
     if not docs_dir.is_dir():
         return []
@@ -262,6 +311,7 @@ def analyze_docs(
                 )
             fb = git_file_author(md_file, label_root) if use_git_authors else ""
             all_sections.extend(parse_markdown_sections(md_file, label_root, fallback_author=fb))
+            findings.extend(_check_broken_links(md_file, label_root))
 
     _ingest_root(docs_dir, project_dir)
     if shared_docs_dir and shared_docs_dir.is_dir() and shared_docs_dir.resolve() != docs_dir.resolve():
@@ -324,6 +374,7 @@ def analyze_docs(
         "REDUNDANT": sum(1 for f in findings if f.kind == "REDUNDANT"),
         "CONFLICT": sum(1 for f in findings if f.kind == "CONFLICT"),
         "GIT_CONFLICT": sum(1 for f in findings if f.kind == "GIT_CONFLICT"),
+        "BROKEN_LINK": sum(1 for f in findings if f.kind == "BROKEN_LINK"),
     }
     return {
         "ok": True,
@@ -588,7 +639,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"[DOC-MERGE] scanned={analysis['sections_scanned']} | "
             f"IDENTICAL={c['IDENTICAL']} REDUNDANT={c['REDUNDANT']} "
-            f"CONFLICT={c['CONFLICT']} GIT_CONFLICT={c['GIT_CONFLICT']}"
+            f"CONFLICT={c['CONFLICT']} GIT_CONFLICT={c['GIT_CONFLICT']} BROKEN_LINK={c['BROKEN_LINK']}"
         )
         for f in analysis["findings"]:
             sa = f["section_a"]

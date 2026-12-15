@@ -84,8 +84,10 @@ Tutte e 4 le Web UI girano in locale su `127.0.0.1` (zero dipendenze esterne) e 
 - **Cosa puoi fare**: ispezionare i log giornalieri NDJSON (`~/.ai-kit-logs/ai-kit-YYYY-MM-DD.jsonl`); filtrare per **Stato** (`ok`/`error`/`interrupted`), **Script** e **Progetto**; vedere numero file e dimensione su disco; eliminare righe o fare purge dei log più vecchi di `N` giorni (default `7`).
 - **Come**:
   ```bash
-  ai-kit observability                # Apre Web UI Observability
+  ai-kit observability                # Apre Web UI Observability (con barra Telemetria Harness reale)
   ai-kit observability --purge-days 7 # Purge da CLI dei log > 7 giorni
+  ai-kit telemetry                    # Riepilogo CLI token reali, tool call e uso skill dai transcript
+  ai-kit sync                         # Verifica allineamento skill globali e provenienza wrapper harness
   ```
 
 ## 4. Storyboard per Video Demo (4 minuti)

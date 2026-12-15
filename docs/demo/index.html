@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>HARNKIT (formerly AI-KIT) — Interactive Animated Walkthrough</title>
+<style>
+  :root {
+    --bg: #070d19;
+    --panel: #0f172a;
+    --panel-2: #162238;
+    --border: #253654;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --cyan: #38bdf8;
+    --emerald: #10b981;
+    --amber: #f59e0b;
+    --violet: #8b5cf6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: radial-gradient(circle at 80% 10%, rgba(56,189,248,.12), transparent 36%),
+                radial-gradient(circle at 15% 85%, rgba(16,185,129,.10), transparent 38%),
+                var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(7, 13, 25, .92);
+    backdrop-filter: blur(12px);
+    gap: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .badge {
+    font-size: 11px; font-weight: 700; letter-spacing: .08em;
+    padding: 3px 8px; border-radius: 999px;
+    background: rgba(56,189,248,.16); color: var(--cyan); border: 1px solid rgba(56,189,248,.35);
+  }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  button {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 12px; font-size: 13px; cursor: pointer;
+    transition: border-color .15s, transform .12s;
+  }
+  button:hover { border-color: var(--cyan); }
+  button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; font-weight: 600; }
+  .shell { flex: 1; display: grid; grid-template-columns: 270px 1fr; min-height: 0; }
+  aside {
+    border-right: 1px solid var(--border);
+    background: rgba(15,23,42,.75);
+    padding: 14px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .chap {
+    padding: 9px 11px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    font-size: 13px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--muted);
+  }
+  .chap:hover { background: var(--panel-2); color: var(--text); }
+  .chap.active { background: rgba(56,189,248,.14); border-color: rgba(56,189,248,.4); color: var(--text); font-weight: 600; }
+  .chap small { font-size: 11px; opacity: .75; }
+  main {
+    padding: 28px 36px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .scene { animation: fadeSlide .35s ease; max-width: 1120px; width: 100%; margin: 0 auto; }
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .kicker { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--cyan); font-weight: 700; margin-bottom: 6px; }
+  h1 { margin: 0 0 10px; font-size: 32px; line-height: 1.18; }
+  .lead { margin: 0 0 18px; color: var(--muted); font-size: 16px; line-height: 1.55; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 15px; color: var(--cyan); }
+  .card p, .card li { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+  .card ul { margin: 6px 0 0; padding-left: 18px; }
+  .term {
+    background: #050a14;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    color: #cbd5e1;
+    box-shadow: 0 14px 40px rgba(0,0,0,.35);
+  }
+  .term .cmd { color: #38bdf8; font-weight: 700; }
+  .term .ok { color: #10b981; }
+  .term .warn { color: #f59e0b; }
+  .hero-img {
+    width: 100%;
+    max-height: 390px;
+    object-fit: cover;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    box-shadow: 0 18px 44px rgba(0,0,0,.45);
+    margin-bottom: 16px;
+  }
+  footer {
+    padding: 10px 20px;
+    border-top: 1px solid var(--border);
+    background: rgba(7, 13, 25, .94);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .bar-wrap { flex: 1; height: 6px; background: var(--panel-2); border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--emerald)); transition: width .25s linear; }
+  .timer { font-size: 12px; color: var(--muted); min-width: 110px; text-align: right; }
+  @media (max-width: 840px) {
+    .shell { grid-template-columns: 1fr; grid-template-rows: 170px 1fr; }
+    aside { border-right: 0; border-bottom: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <strong style="font-size:16px;letter-spacing:.06em;">HARNKIT</strong>
+    <span class="badge">FORMERLY AI-KIT · ~7 MIN</span>
+  </div>
+  <div class="controls">
+    <button id="btnPlay" class="primary" onclick="togglePlay()">▶ Auto-Play</button>
+    <button onclick="prev()">← Prev</button>
+    <button onclick="next()">Next →</button>
+    <button id="btnLang" onclick="toggleLang()">IT / EN</button>
+  </div>
+</header>
+
+<div class="shell">
+  <aside id="chapters"></aside>
+  <main id="stage"></main>
+</div>
+
+<footer>
+  <div class="bar-wrap"><div class="bar-fill" id="progressBar"></div></div>
+  <div class="timer" id="timerLabel">01 / 10 · 40s</div>
+</footer>
+
+<script>
+const SCENES = [
+  {
+    sec: 40,
+    it: { title: "1. Cos'è AI-KIT", sub: "0:40" },
+    en: { title: "1. What is AI-KIT", sub: "0:40" },
+    render: (L) => `
+      <div class="kicker">${L==='it'?'PANORAMICA & ARCHITETTURA':'OVERVIEW & ARCHITECTURE'}</div>
+      <h1>${L==='it'?'Toolkit Harness-Indipendente, Zero Dipendenze':'Harness-Independent, Zero-Dependency Toolkit'}</h1>
+      <p class="lead">${L==='it'
+        ? 'Python 3.10+ stdlib-only. Unifica Antigravity, Claude Code, Copilot, Codex, Kiro e Cursor con memoria persistente (LTM), docs Enterprise in Git, Team Memory MCP 2.0 e sicurezza integrata.'
+        : 'Python 3.10+ stdlib-only. Unifies Antigravity, Claude Code, Copilot, Codex, Kiro, and Cursor with persistent LTM memory, Git Enterprise Docs, Team Memory MCP 2.0, and built-in security.'}</p>
+      <img class="hero-img" src="../assets/ai-kit-architecture-hero.jpg" alt="AI-KIT Architecture" />
+      <div class="grid">
+        <div class="card"><h3>4 Pilastri</h3><p>LTM locale JSONL · Docs Git strutturati · Team Memory MCP 2.0 · Sicurezza, Backup & Telemetria reale.</p></div>
+        <div class="card"><h3>Zero Lock-in</h3><p>Nessun server obbligatorio, nessun binario proprietario: funziona subito su Windows, macOS e Linux.</p></div>
+      </div>`
+  },
+  {
+    sec: 35,
+    it: { title: "2. Installazione 1-Line", sub: "0:35" },
+    en: { title: "2. 1-Line Install", sub: "0:35" },
+    render: (L) => `
+      <div class="kicker">${L==='it'?'INSTALLAZIONE GLOBALE':'GLOBAL INSTALLATION'}</div>
+      <h1>${L==='it'?'Setup sulla macchina in un comando':'One-Command Machine Setup'}</h1>
+      <p class="lead">${L==='it'
+        ? 'Installa le skill globali (~/.agents/skills/) e registra il comando globale ai-kit nel terminale.'
+        : 'Installs global skills (~/.agents/skills/) and registers the global ai-kit terminal command.'}</p>
+      <div class="term"><span class="cmd"># Linux / macOS</span>
+curl -fsSL https://raw.githubusercontent.com/spagonic/ai-kit/main/install.sh | sh
+
+<span class="cmd"># Windows (PowerShell)</span>
+irm https://raw.githubusercontent.com/spagonic/ai-kit/main/install.ps1 | iex
+
+<span class="cmd"># Verifica prerequisiti & stato</span>
+ai-kit prereqs
+<span class="ok">[OK] Python 3.13 · Git · gh · global skills aligned</span></div>`
+  },
+  {
+    sec: 45,
+    it: { title: "3. Istanziazione su Progetto", sub: "0:45" },
+    en: { title: "3. Project Setup", sub: "0:45" },
+    render: (L) => `
+      <div class="kicker">ai-kit setup · PROFILO ENTERPRISE</div>
+      <h1>${L==='it'?'Attivare AI-KIT su progetto nuovo o esistente':'Initialize AI-KIT on New or Existing Repos'}</h1>
+      <p class="lead">${L==='it'
+        ? 'Non sovrascrive mai i tuoi .md esistenti: crea backup preventivo, genera wrapper cross-harness (AGENTS.md, CLAUDE.md, Copilot) e configura LTM + docs + MCP.'
+        : 'Never overwrites existing .md files: creates a backup first, generates cross-harness wrappers, and sets up LTM + docs + MCP.'}</p>
+      <div class="term"><span class="cmd">ai-kit setup . --profile enterprise</span>
+<span class="ok">[BACKUP] .ai-kit-backup/20261215-090558 (12 files)</span>
+<span class="ok">[DOCS]   scaffolded missing templates (existing .md untouched)</span>
+<span class="ok">[LTM]    initialized ltm/store/*.jsonl & ltm/runtime/last-recall.md</span>
+<span class="ok">[MCP]    configured .mcp.json (team-memory-mcp)</span>
+<span class="ok">[WRAP]   AGENTS.md · CLAUDE.md · .github/copilot-instructions.md</span></div>`
+  },
+  {
+    sec: 45,
+    it: { title: "4. Ciclo Sessione & Caveman", sub: "0:45" },
+    en: { title: "4. Session Loop & Caveman", sub: "0:45" },
+    render: (L) => `
+      <div class="kicker">SESSION START · SESSION END · 🦴 CAVEMAN</div>
+      <h1>${L==='it'?'Continuità tra sessioni e risparmio token':'Cross-Session Continuity & Token Savings'}</h1>
+      <div class="grid">
+        <div class="card"><h3>INIZIO SESSIONE / SESSION START</h3><ul><li>Check versione AI-KIT (TTL 12h)</li><li>Carica <code>last-recall.md</code> + <code>docs/</code></li><li>Auto-pull <code>team-memory</code> + check <code>doc-merge --shared</code></li></ul></div>
+        <div class="card"><h3>FINE SESSIONE / SESSION END</h3><ul><li>Riepilogo unico <code>[LOCAL]</code> vs <code>[SHARED]</code></li><li>Una sola conferma utente</li><li>Checkpoint LTM + check backup &gt;7 giorni</li></ul></div>
+      </div>
+      <div class="term"><span class="cmd">🦴 INIZIO SESSIONE</span>
+<span class="ok">[SYNC] 2 nuovi ADR da Alice; 0 conflitti rilevati.</span>
+<span class="ok">[LTM]  last-recall.md caricato (3 thread aperti).</span></div>`
+  },
+  {
+    sec: 50,
+    it: { title: "5. LTM ↔ Docs, Promote & Doc-Merge", sub: "0:50" },
+    en: { title: "5. LTM ↔ Docs, Promote & Doc-Merge", sub: "0:50" },
+    render: (L) => `
+      <div class="kicker">KNOWLEDGE LIFECYCLE</div>
+      <h1>${L==='it'?'Da memoria locale LTM a conoscenza condivisa senza conflitti':'From Local LTM to Conflict-Free Shared Docs'}</h1>
+      <img class="hero-img" src="../assets/ai-kit-knowledge-flow.jpg" alt="Knowledge Lifecycle" />
+      <div class="term"><span class="cmd">ai-kit promote --id chk_014 --target docs/decisions.md</span>
+<span class="ok">[SECRET-SCAN] 0 secrets/PII</span>
+<span class="ok">[PROMOTED] chk_014 -> docs/decisions.md (author: Alice &lt;alice@org.com&gt;)</span>
+
+<span class="cmd">ai-kit doc-merge --shared --apply</span>
+<span class="ok">[DOC-MERGE] scanned=59 | IDENTICAL=1 REDUNDANT=0 CONFLICT=1 BROKEN_LINK=0</span>
+<span class="warn">[CONFLICT] docs/config.md (API Port): Alice "8080" vs Bob "9090" -> scelta richiesta</span></div>`
+  },
+  {
+    sec: 40,
+    it: { title: "6. Shared Docs & Filtro Account", sub: "0:40" },
+    en: { title: "6. Shared Docs & Account Filter", sub: "0:40" },
+    render: (L) => `
+      <div class="kicker">TEAM MEMORY MCP 2.0 & WEB UI</div>
+      <h1>${L==='it'?'Collaborazione live con attribuzione Git':'Live Team Collaboration with Git Attribution'}</h1>
+      <div class="grid">
+        <div class="card"><h3>MCP 2.0 (2026-07-28) Livello 1</h3><p><code>server/discover</code> stateless, <code>_meta.protocolVersion</code> e cache hint <code>ttlMs</code> su <code>tools/list</code>, retrocompatibile con <code>2024-11-05</code>.</p></div>
+        <div class="card"><h3>Web UI con Filtro Account</h3><p><code>ai-kit shared-doc</code> estrae gli autori Git (<code>Name &lt;email&gt;</code>) e permette di filtrare per Progetto, Cartella e <strong>Account Git</strong>.</p></div>
+      </div>
+      <div class="term"><span class="cmd">ai-kit shared-doc --pull</span>
+<span class="ok">[WEB] http://127.0.0.1:8765 — filters: Project | Folder | Account (Alice, Bob)</span></div>`
+  },
+  {
+    sec: 40,
+    it: { title: "7. Sync & Provenienza Harness", sub: "0:40" },
+    en: { title: "7. Harness Sync & Provenance", sub: "0:40" },
+    render: (L) => `
+      <div class="kicker">ai-kit sync</div>
+      <h1>${L==='it'?'Tutti gli AI tool allineati con provenienza tracciata':'All Harnesses Aligned with Tracked Provenance'}</h1>
+      <div class="term"><span class="cmd">ai-kit sync --apply</span>
+<span class="ok">  skill   ai-kit             ALIGNED</span>
+<span class="ok">  skill   caveman            ALIGNED</span>
+<span class="ok">  skill   team-memory-mcp    ALIGNED</span>
+<span class="ok">  harness AGENTS.md                        ALIGNED</span>
+<span class="ok">  harness CLAUDE.md                        ALIGNED (ai-kit-local @ 2026-12-15T09:10:00Z)</span>
+<span class="ok">  harness .github/copilot-instructions.md  ALIGNED (ai-kit-local @ 2026-12-15T09:10:00Z)</span></div>`
+  },
+  {
+    sec: 45,
+    it: { title: "8. Governance, Backup & Secret Guard", sub: "0:45" },
+    en: { title: "8. Governance, Backup & Secret Guard", sub: "0:45" },
+    render: (L) => `
+      <div class="kicker">SECURE BY DESIGN</div>
+      <h1>${L==='it'?'Backup esterni, Git Hooks e Gate CI':'External Backups, Git Hooks & CI Gates'}</h1>
+      <img class="hero-img" src="../assets/ai-kit-governance-telemetry.jpg" alt="Governance and Telemetry" />
+      <div class="term"><span class="cmd">ai-kit hooks install</span>   <span class="ok"># pre-commit (secret_guard) + pre-push (ci-check)</span>
+<span class="cmd">ai-kit ci-check</span>        <span class="ok"># strict install check + org policy + secret scan</span>
+<span class="cmd">ai-kit backup --reason "pre-refactor"</span>  <span class="ok"># snapshot fuori Git + Web UI purge</span></div>`
+  },
+  {
+    sec: 45,
+    it: { title: "9. Telemetria Reale da Transcript", sub: "0:45" },
+    en: { title: "9. Real Transcript Telemetry", sub: "0:45" },
+    render: (L) => `
+      <div class="kicker">ai-kit telemetry · ZERO STIME FINTE</div>
+      <h1>${L==='it'?'Dati reali dai log locali degli harness':'Real Metrics from Local Harness Transcripts'}</h1>
+      <p class="lead">${L==='it'
+        ? 'Scanner read-only su Claude Code, Codex, Kiro, Copilot e Antigravity: legge token API reali, tool calls ed errori senza salvare prompt.'
+        : 'Read-only scanner across Claude Code, Codex, Kiro, Copilot, and Antigravity: reads real API tokens, tool calls, and errors without storing prompts.'}</p>
+      <div class="term"><span class="cmd">ai-kit telemetry</span>
+<span class="ok">[TELEMETRY] window=30d | sessions=7 tool_calls=292 errors=0 | in=201529 out=737 cache_read=172416</span>
+  - codex        sessions=1 calls=6   in=201529 out=737
+  - antigravity  sessions=3 calls=284 skills={'ai-kit': 96, 'caveman': 3}</div>`
+  },
+  {
+    sec: 40,
+    it: { title: "10. Test Report Automatico & Benefici", sub: "0:40" },
+    en: { title: "10. Automated Test Report & ROI", sub: "0:40" },
+    render: (L) => `
+      <div class="kicker">python scripts/test_report.py</div>
+      <h1>${L==='it'?'Verifica continua e report automatico':'Continuous Verification & Automatic Reporting'}</h1>
+      <div class="grid">
+        <div class="card"><h3>Report Automatico</h3><p>Ad ogni run (locale o GitHub Actions CI) genera <code>ltm/reports/test-report-latest.md</code> e <code>.json</code> con dettaglio per test e durata.</p></div>
+        <div class="card"><h3>Risultato Verificato</h3><p><code>verify_ai_kit.py</code> PASS · <code>ltm selftest</code> PASS · <code>MCP selftest</code> PASS · <strong>14/14 E2E &amp; Unit Test PASS</strong>.</p></div>
+      </div>
+      <div class="term"><span class="cmd">python scripts/test_report.py</span>
+<span class="ok"># Overall Verdict: PASS (14/14 PASS) -> ltm/reports/test-report-latest.md</span></div>`
+  }
+];
+
+let idx = 0, playing = false, lang = 'it', remaining = SCENES[0].sec, timer = null;
+
+function renderChapters() {
+  document.getElementById('chapters').innerHTML = SCENES.map((s, i) => `
+    <div class="chap ${i===idx?'active':''}" onclick="go(${i})">
+      <span>${s[lang].title}</span><small>${s[lang].sub}</small>
+    </div>`).join('');
+}
+
+function renderScene() {
+  const s = SCENES[idx];
+  document.getElementById('stage').innerHTML = `<div class="scene">${s.render(lang)}</div>`;
+  renderChapters();
+  updateFooter();
+}
+
+function updateFooter() {
+  const s = SCENES[idx];
+  const pct = Math.round(((s.sec - remaining) / s.sec) * 100);
+  document.getElementById('progressBar').style.width = `${playing ? pct : Math.round(((idx + 1) / SCENES.length) * 100)}%`;
+  document.getElementById('timerLabel').textContent = `${String(idx+1).padStart(2,'0')} / ${SCENES.length} · ${remaining}s`;
+}
+
+function go(i) {
+  idx = (i + SCENES.length) % SCENES.length;
+  remaining = SCENES[idx].sec;
+  renderScene();
+}
+function next() { go(idx + 1); }
+function prev() { go(idx - 1); }
+
+function togglePlay() {
+  playing = !playing;
+  document.getElementById('btnPlay').textContent = playing ? '⏸ Pause' : '▶ Auto-Play';
+  if (playing && !timer) {
+    timer = setInterval(() => {
+      if (!playing) return;
+      remaining -= 1;
+      if (remaining <= 0) next();
+      else updateFooter();
+    }, 1000);
+  }
+  updateFooter();
+}
+
+function toggleLang() {
+  lang = lang === 'it' ? 'en' : 'it';
+  renderScene();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') next();
+  else if (e.key === 'ArrowLeft') prev();
+  else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+});
+
+renderScene();
+</script>
+</body>
+</html>

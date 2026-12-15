@@ -46,6 +46,8 @@ COMMANDS_EN: list[tuple[str, str]] = [
     ("digest", "Team shared activity digest on team-memory (team_web.py --digest)"),
     ("doc-merge", "Detect redundant/conflicting docs & merge safely (doc_merge.py)"),
     ("promote", "Promote local LTM checkpoint/concept to shared docs (doc_merge.py --promote)"),
+    ("sync", "Check/sync global skills & harness alignment with provenance (sync_mgr.py)"),
+    ("telemetry", "Real harness transcript telemetry: tokens, tool calls, skill usage"),
     ("ltm", "Pass-through to LTM CLI (health, search, sessions, harmonize, ...)"),
     ("mcp-probe", "Probe configured MCP servers in .mcp.json (mcp_probe.py)"),
     ("install-cli", "Install global `ai-kit` terminal command (Windows/macOS/Linux)"),
@@ -68,6 +70,8 @@ COMMANDS_IT: list[tuple[str, str]] = [
     ("digest", "Riepilogo attività team condivisa su team-memory (team_web.py --digest)"),
     ("doc-merge", "Rileva doc ridondanti/in conflitto e unisce in sicurezza (doc_merge.py)"),
     ("promote", "Promuove un concetto/checkpoint LTM locale verso doc condivisa (doc_merge.py --promote)"),
+    ("sync", "Verifica/sincronizza skill globali e allineamento harness con provenienza (sync_mgr.py)"),
+    ("telemetry", "Telemetria reale da transcript harness: token API, tool call, uso skill"),
     ("ltm", "Passthrough CLI LTM (health, search, sessions, harmonize, ...)"),
     ("mcp-probe", "Testa server MCP configurati in .mcp.json (mcp_probe.py)"),
     ("install-cli", "Installa comando globale `ai-kit` per terminale (Windows/macOS/Linux)"),
@@ -109,10 +113,14 @@ def detect_lang(override: str = "auto", project: Path | None = None) -> str:
 
 
 def _upsert_profile_block(profile_path: Path, block: str) -> bool:
-    start, end = "# >>> AI-KIT CLI >>>", "# <<< AI-KIT CLI <<<"
+    start, end = "# >>> HARNKIT CLI >>>", "# <<< HARNKIT CLI <<<"
+    # Clean legacy AI-KIT CLI block if present
+    legacy_start, legacy_end = "# >>> AI-KIT CLI >>>", "# <<< AI-KIT CLI <<<"
     wrapped = f"{start}\n{block.rstrip()}\n{end}\n"
     profile_path.parent.mkdir(parents=True, exist_ok=True)
     text = profile_path.read_text(encoding="utf-8", errors="replace") if profile_path.is_file() else ""
+    if legacy_start in text and legacy_end in text:
+        text = re.sub(re.escape(legacy_start) + r"[\s\S]*?" + re.escape(legacy_end) + r"\r?\n?", "", text)
     if start in text and end in text:
         new_text = re.sub(re.escape(start) + r"[\s\S]*?" + re.escape(end) + r"\r?\n?", lambda _m: wrapped, text)
     else:
@@ -124,7 +132,7 @@ def _upsert_profile_block(profile_path: Path, block: str) -> bool:
 
 
 def install_cli(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="ai-kit install-cli", description="Install global `ai-kit` terminal command.")
+    ap = argparse.ArgumentParser(prog="harnkit install-cli", description="Install global `harnkit` terminal command (plus `ai-kit` compatibility alias).")
     ap.add_argument("--bin-dir", type=Path, default=None, help="Override target shim directory")
     ap.add_argument("--no-profile", action="store_true", help="Do not modify shell profile ($PROFILE / .bashrc / .zshrc)")
     ap.add_argument("--json", action="store_true", help="Output JSON result")
@@ -137,33 +145,38 @@ def install_cli(argv: list[str]) -> int:
     target_py = (SCRIPTS_DIR / "ai_kit.py").resolve()
     created: list[str] = []
 
-    sh_path = bin_dir / "ai-kit"
-    sh_path.write_text(
-        "#!/usr/bin/env sh\n"
-        f'if command -v python3 >/dev/null 2>&1; then exec python3 "{target_py.as_posix()}" "$@"; fi\n'
-        f'exec python "{target_py.as_posix()}" "$@"\n',
-        encoding="utf-8",
-    )
-    if not is_win:
-        os.chmod(sh_path, 0o755)
-    created.append(str(sh_path))
+    for cmd_name, extra_env in (("harnkit", ""), ("ai-kit", "HARNKIT_LEGACY_ALIAS=1 ")):
+        sh_path = bin_dir / cmd_name
+        sh_path.write_text(
+            "#!/usr/bin/env sh\n"
+            f'if command -v python3 >/dev/null 2>&1; then exec env {extra_env}python3 "{target_py.as_posix()}" "$@"; fi\n'
+            f'exec env {extra_env}python "{target_py.as_posix()}" "$@"\n',
+            encoding="utf-8",
+        )
+        if not is_win:
+            os.chmod(sh_path, 0o755)
+        created.append(str(sh_path))
 
     if is_win:
-        cmd_content = f'@echo off\r\npython "{target_py}" %*\r\n'
-        cmd_path = bin_dir / "ai-kit.cmd"
-        cmd_path.write_text(cmd_content, encoding="utf-8")
-        created.append(str(cmd_path))
-        if args.bin_dir is None:
-            win_apps = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WindowsApps"
-            if win_apps.is_dir():
-                wa_cmd = win_apps / "ai-kit.cmd"
-                wa_cmd.write_text(cmd_content, encoding="utf-8")
-                created.append(str(wa_cmd))
+        for cmd_name, extra_set in (("harnkit", ""), ("ai-kit", "set HARNKIT_LEGACY_ALIAS=1\r\n")):
+            cmd_content = f'@echo off\r\n{extra_set}python "{target_py}" %*\r\n'
+            cmd_path = bin_dir / f"{cmd_name}.cmd"
+            cmd_path.write_text(cmd_content, encoding="utf-8")
+            created.append(str(cmd_path))
+            if args.bin_dir is None:
+                win_apps = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WindowsApps"
+                if win_apps.is_dir():
+                    wa_cmd = win_apps / f"{cmd_name}.cmd"
+                    wa_cmd.write_text(cmd_content, encoding="utf-8")
+                    created.append(str(wa_cmd))
 
     profiles_updated: list[str] = []
     if not args.no_profile:
         if is_win:
-            ps_block = f'function ai-kit {{ python "{target_py}" @args }}'
+            ps_block = (
+                f'function harnkit {{ python "{target_py}" @args }}\n'
+                f'function ai-kit {{ $env:HARNKIT_LEGACY_ALIAS="1"; try {{ python "{target_py}" @args }} finally {{ Remove-Item Env:HARNKIT_LEGACY_ALIAS -ErrorAction SilentlyContinue }} }}'
+            )
             ps_candidates: list[Path] = []
             for shell_exe in ("pwsh", "powershell"):
                 try:
@@ -196,11 +209,11 @@ def install_cli(argv: list[str]) -> int:
     if args.json:
         print(json.dumps(payload, indent=2))
     else:
-        print(f"[OK] Comando globale `ai-kit` installato in: {', '.join(created)}")
+        print(f"[OK] Comando globale `harnkit` (alias `ai-kit`) installato in: {', '.join(created)}")
         if profiles_updated:
-            print(f"[OK] Profili shell aggiornati: {', '.join(profiles_updated)} (riavvia terminale per usare `ai-kit` ovunque)")
+            print(f"[OK] Profili shell aggiornati: {', '.join(profiles_updated)} (riavvia terminale per usare `harnkit` ovunque)")
         else:
-            print("[OK] Profilo shell già aggiornato (o --no-profile). Riavvia terminale e usa `ai-kit help`.")
+            print("[OK] Profilo shell già aggiornato (o --no-profile). Riavvia terminale e usa `harnkit help`.")
     return 0
 
 
@@ -227,16 +240,16 @@ def print_help(as_json: bool = False, lang: str = "en") -> int:
     if as_json:
         print(json.dumps({"lang": lang, "commands": [{"name": k, "description": v} for k, v in items]}, indent=2, ensure_ascii=False))
         return 0
-    print("AI-KIT Unified CLI (/ai-kit <command> [args])\n")
+    print("HARNKIT (formerly AI-KIT) Unified CLI (/harnkit <command> [args])\n")
     for name, desc in items:
         print(f"  {name:<12} {desc}")
     print("\nOpzioni globali: --project <path>  --lang <auto|en|it>" if lang == "it" else "\nGlobal options: --project <path>  --lang <auto|en|it>")
     print("Esempi:" if lang == "it" else "Examples:")
-    print("  ai-kit local-doc")
-    print("  ai-kit shared-doc --pull")
-    print("  ai-kit version")
-    print("  ai-kit update --scan-dir ~/projects")
-    print("  ai-kit backup --reason \"pre-refactor\"")
+    print("  harnkit local-doc")
+    print("  harnkit shared-doc --pull")
+    print("  harnkit version")
+    print("  harnkit update --scan-dir ~/projects")
+    print("  harnkit backup --reason \"pre-refactor\"")
     return 0
 
 
@@ -250,6 +263,14 @@ def main(argv: list[str] | None = None) -> int:
     cmd = known.command.lower().strip()
     proj = _resolve_project(known.project)
     lang = detect_lang(known.lang, proj)
+
+    if os.environ.get("HARNKIT_LEGACY_ALIAS") == "1" and "--json" not in rest:
+        print(
+            "[NOTICE] AI-KIT è ora HARNKIT! Usa `harnkit <comando>` oppure `/harnkit <comando>`."
+            if lang == "it"
+            else "[NOTICE] AI-KIT has been renamed to HARNKIT! Use `harnkit <command>` or `/harnkit <command>`.",
+            file=sys.stderr,
+        )
 
     if cmd in ("help", "-h", "--help"):
         return print_help(as_json=("--json" in rest), lang=lang)
@@ -370,6 +391,17 @@ def main(argv: list[str] | None = None) -> int:
             dm_py = RESOURCES_DIR / "doc_merge.py"
         pm_args = ["--promote", *(list(rest) if "--project" in rest else ["--project", str(proj), *rest])]
         return _run([sys.executable, str(dm_py), *pm_args], cwd=proj, lang=lang)
+
+    if cmd == "sync":
+        sync_py = SCRIPTS_DIR / "sync_mgr.py"
+        s_args = list(rest) if "--project" in rest else ["--project", str(proj), *rest]
+        return _run([sys.executable, str(sync_py), *s_args], cwd=proj, lang=lang)
+
+    if cmd == "telemetry":
+        tel_py = proj / "scripts" / "transcript_telemetry.py"
+        if not tel_py.is_file():
+            tel_py = RESOURCES_DIR / "transcript_telemetry.py"
+        return _run([sys.executable, str(tel_py), *rest], cwd=proj, lang=lang)
 
     if cmd == "ltm":
         ltm_py = proj / "ltm" / "bin" / "ltm.py"

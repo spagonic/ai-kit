@@ -1,4 +1,4 @@
-# AI-KIT — Harness-Independent Workspace, Enterprise Docs & Live Team Memory
+# HARNKIT *(ex AI-KIT)* — Harness-Independent Workspace, Enterprise Docs & Live Team Memory
 
 > **Lingua:** [English](README.md) | Italiano
 
@@ -12,7 +12,7 @@ Kit completo, **zero-dipendenze** (Python 3.10+ stdlib), per rendere qualsiasi p
 
 ![AI-KIT Enterprise Demo](docs/assets/ai-kit-demo.gif)
 
-Guida passo-passo e storyboard completo: [docs/tutorials/enterprise-demo.md](docs/tutorials/enterprise-demo.md).
+Guida passo-passo e storyboard completo: [docs/tutorials/enterprise-demo.it.md](docs/tutorials/enterprise-demo.it.md) ([English](docs/tutorials/enterprise-demo.md)) · Guida Estesa per Ogni Funzionalità: [docs/tutorials/deep-dive.it.md](docs/tutorials/deep-dive.it.md) ([English](docs/tutorials/deep-dive.md)) · [Walkthrough Interattivo Animato](docs/demo/index.html).
 
 ---
 
@@ -123,8 +123,10 @@ python "$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py" help
 | `/ai-kit ci-check` | Gate CI/PR (`--strict --policy --scan-secrets`) |
 | `/ai-kit secret-scan` | Scansiona file o `--staged` Git per segreti/PII (`secret_guard.py`) |
 | `/ai-kit digest` | Riepilogo attività team condivisa (`decisions`, `lessons`, `handoffs`) |
-| `/ai-kit doc-merge` | Rileva doc ridondanti/in conflitto e unisce in sicurezza (`--shared`, `--apply`) |
+| `/ai-kit doc-merge` | Rileva doc ridondanti/in conflitto/link rotti e unisce in sicurezza (`--shared`, `--apply`) |
 | `/ai-kit promote` | Promuove un concetto/checkpoint LTM locale verso doc condivisa (`--id`, `--target`) |
+| `/ai-kit sync` | Verifica/sincronizza skill globali e allineamento harness con provenienza (`--apply`) |
+| `/ai-kit telemetry` | Telemetria reale da transcript harness (token API, tool call, uso skill) |
 | `/ai-kit ltm <args>` | Passthrough CLI LTM (`health`, `search`, `sessions`, `harmonize`) |
 | `/ai-kit mcp-probe` | Test live dei server MCP in `.mcp.json` |
 | `/ai-kit install-cli` | Registra il comando globale `ai-kit` nel terminale (`$PROFILE` / `~/.local/bin`) |

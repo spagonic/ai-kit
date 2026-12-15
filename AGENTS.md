@@ -1,4 +1,4 @@
-# AGENTS.md — AI-KIT Workspace Instructions (Harness-Independent)
+# AGENTS.md — HARNKIT (formerly AI-KIT) Workspace Instructions (Harness-Independent)
 
 Shared instructions for any AI coding agent/harness (Antigravity, Claude Code, GitHub Copilot, Codex, Kiro, Cursor, etc.).
 

@@ -68,9 +68,9 @@ Expected: `Result: PASS` (`"overall": "healthy"`, `"valid": true`, `"project_dri
 - Selective delete: `python ltm/bin/ltm.py delete --store checkpoints --ids <id> --confirm` (or `--match`, `--older-than-days`).
 - Harmonize: `python ltm/bin/ltm.py harmonize --keep-last 20 --compact --confirm`.
 
-## Unified CLI & Chat Commands (`/ai-kit <command>`)
+## Unified CLI & Chat Commands (`/harnkit <command>` or legacy `/ai-kit <command>`)
 
-When the user types `/ai-kit <command>` in chat (or runs `ai_kit.py` from CLI), dispatch to `~/.agents/skills/ai-kit/scripts/ai_kit.py` (Windows: `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py`):
+When the user types `/harnkit <command>` (or legacy `/ai-kit <command>`) in chat (or runs `harnkit` / `ai_kit.py` from CLI), dispatch to `~/.agents/skills/ai-kit/scripts/ai_kit.py` (Windows: `$env:USERPROFILE\.agents\skills\ai-kit\scripts\ai_kit.py`):
 
 - `/ai-kit help`: list all commands and flags (`ai_kit.py help`)
 - `/ai-kit prereqs`: check OS prerequisites (`python >= 3.10`, `git`, `gh`, global skills) and print install hints (`prereq_check.py`)
@@ -85,8 +85,10 @@ When the user types `/ai-kit <command>` in chat (or runs `ai_kit.py` from CLI), 
 - `/ai-kit ci-check`: CI/PR gate (`check_install.py --strict --policy --scan-secrets`)
 - `/ai-kit secret-scan`: scan files or staged Git diff for secrets/PII (`secret_guard.py`)
 - `/ai-kit digest`: print shared team activity digest (`team_web.py --digest`)
-- `/ai-kit doc-merge`: detect redundant/conflicting docs & merge safely (`doc_merge.py`)
+- `/ai-kit doc-merge`: detect redundant/conflicting/broken-link docs & merge safely (`doc_merge.py`)
 - `/ai-kit promote`: promote local LTM checkpoint/concept to shared docs (`doc_merge.py --promote`)
+- `/ai-kit sync`: check/sync global skills & harness alignment with provenance (`sync_mgr.py`)
+- `/ai-kit telemetry`: real harness transcript telemetry (`transcript_telemetry.py`)
 - `/ai-kit ltm <args>`: pass-through to `ltm/bin/ltm.py`
 - `/ai-kit mcp-probe`: test configured MCP servers (`scripts/mcp_probe.py`)
 - `/ai-kit install-cli`: install global `ai-kit` terminal command (`~/.local/bin/ai-kit` on POSIX, `~/.agents/bin/ai-kit.cmd` + PowerShell `$PROFILE` on Windows)

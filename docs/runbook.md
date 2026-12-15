@@ -25,5 +25,7 @@ If `project_drift` is reported, follow the printed `Fix:` command (e.g. `ai-kit 
 - Check backups older than 7 days: `python scripts/backup.py --check-old --retention-days 7`
 - Prune old backups (only with user confirmation): `python scripts/backup.py --prune --retention-days 7`
 - Open Observability Logs Web UI: `ai-kit observability`
-- Detect redundant/conflicting docs: `ai-kit doc-merge` (`--shared` for team-memory, `--apply` to collapse identical sections with backup)
+- Detect redundant/conflicting/broken-link docs: `ai-kit doc-merge` (`--shared` for team-memory, `--apply` to collapse identical sections with backup)
 - Promote local LTM entry to shared docs: `ai-kit promote --id <chk-id> --target docs/decisions.md`
+- Check/sync harness alignment & provenance: `ai-kit sync` (`--apply` to sync skills and stamp provenance)
+- Inspect real harness transcript telemetry (tokens, tool calls, skill usage): `ai-kit telemetry`

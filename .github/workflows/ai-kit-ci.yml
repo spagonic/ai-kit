@@ -23,11 +23,5 @@ jobs:
         run: |
           git config --global user.name "ci-bot"
           git config --global user.email "ci-bot@example.com"
-      - name: Verify AI-KIT build, ZIP parity, and E2E setup
-        run: python scripts/verify_ai_kit.py
-      - name: Run enterprise unittest suite
-        run: python -m unittest discover -s tests -v
-      - name: Run LTM selftest
-        run: python ltm/bin/ltm.py selftest
-      - name: Run Team Memory MCP selftest
-        run: python team-memory-mcp/server.py --selftest
+      - name: Run full test & verification suite with automatic report
+        run: python scripts/test_report.py

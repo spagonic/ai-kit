@@ -728,6 +728,27 @@ def cmd_checkpoint(args):
         "next_actions": data.get("next_actions", []),
         "session_id": session.get("session_id", "unknown"),
     }
+    # Live conflict check against existing checkpoints
+    live_conflicts = []
+    cand_text = " ".join([record["summary"], *(str(d) for d in record.get("decisions", []))])
+    cand_vals = set(re.findall(r"\b(?:\d+(?:\.\d+)?|true|false|enabled|disabled|on|off)\b", cand_text.lower()))
+    cand_neg = bool(set(re.findall(r"\b\w+\b", cand_text.lower())) & {"never", "no", "not", "forbidden", "mai", "vietato", "non"})
+    cand_pos = bool(set(re.findall(r"\b\w+\b", cand_text.lower())) & {"always", "must", "required", "enabled", "sempre", "obbligatorio"})
+    if cand_text.strip():
+        import difflib  # stdlib
+        for old in _read_jsonl(CHECKPOINTS):
+            old_text = " ".join([str(old.get("summary", "")), *(str(d) for d in old.get("decisions", []))])
+            if not old_text.strip():
+                continue
+            ratio = difflib.SequenceMatcher(None, cand_text.lower(), old_text.lower()).ratio()
+            if ratio < 0.40:
+                continue
+            old_vals = set(re.findall(r"\b(?:\d+(?:\.\d+)?|true|false|enabled|disabled|on|off)\b", old_text.lower()))
+            old_neg = bool(set(re.findall(r"\b\w+\b", old_text.lower())) & {"never", "no", "not", "forbidden", "mai", "vietato", "non"})
+            old_pos = bool(set(re.findall(r"\b\w+\b", old_text.lower())) & {"always", "must", "required", "enabled", "sempre", "obbligatorio"})
+            if (cand_vals and old_vals and cand_vals != old_vals) or (cand_neg and old_pos and not old_neg) or (old_neg and cand_pos and not cand_neg):
+                live_conflicts.append({"id": old.get("id"), "summary": old.get("summary", ""), "similarity": round(ratio, 3)})
+
     _append_jsonl(CHECKPOINTS, record)
     # handle open threads from checkpoint
     for tid in data.get("open_threads", []):
@@ -737,7 +758,10 @@ def cmd_checkpoint(args):
             existing = [t for t in _read_jsonl(THREADS) if t.get("thread_id") == tid]
             if not existing:
                 _append_jsonl(THREADS, {"thread_id": tid, "ts_opened": _now(), "summary": "", "status": "open", "linked_files": [], "last_touched": _now()})
-    _out({"checkpoint_id": record["id"]})
+    out_payload = {"checkpoint_id": record["id"]}
+    if live_conflicts:
+        out_payload["conflicts"] = live_conflicts
+    _out(out_payload)
 
 # ── delete / harmonize ───────────────────────────────────────────────────────
 

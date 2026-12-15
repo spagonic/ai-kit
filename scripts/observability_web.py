@@ -233,6 +233,7 @@ HTML_TEMPLATE = r"""<!doctype html>
         <button class="danger" onclick="deleteSelected()" id="btn-del">Delete selected</button>
       </div>
     </div>
+    <div id="telemetry-bar" class="meta" style="margin-bottom:10px;padding:8px 12px;border:1px solid var(--border);border-radius:6px;background:var(--panel);"></div>
     <div class="table-wrapper" tabindex="0" role="region" aria-label="Observability logs">
     <table>
     <thead>
@@ -381,6 +382,14 @@ async function clearAll() {
 });
 populateFilters();
 render();
+fetch('/api/telemetry?days=30').then(r => r.json()).then(t => {
+  if (!t || !t.totals) return;
+  const tot = t.totals;
+  const sk = Object.entries(t.skills || {}).map(([k, v]) => `${k}:${v}`).join(' · ') || 'none';
+  document.getElementById('telemetry-bar').textContent =
+    `Harness Telemetry (${t.window_days}d): ${tot.sessions} sessions · ${tot.tool_calls} tool calls · ` +
+    `in=${tot.input_tokens} out=${tot.output_tokens} cache=${tot.cache_read_tokens} tokens · skills [${sk}]`;
+}).catch(() => {});
 </script>
 </body>
 </html>
@@ -458,6 +467,19 @@ def make_handler(target: Path, lang: str = "en", retention_days: int = 7):
                         "logs": out_logs,
                     },
                 )
+                return
+            if parsed.path == "/api/telemetry":
+                qs = urllib.parse.parse_qs(parsed.query)
+                days = max(1, int((qs.get("days") or ["30"])[0] or "30"))
+                try:
+                    here = Path(__file__).resolve().parent
+                    if str(here) not in sys.path:
+                        sys.path.insert(0, str(here))
+                    import transcript_telemetry  # noqa: WPS433
+
+                    self._send_json(200, transcript_telemetry.collect_telemetry(days=days))
+                except Exception as exc:
+                    self._send_json(500, {"ok": False, "error": str(exc)})
                 return
             self._send_json(404, {"error": "not found"})
 

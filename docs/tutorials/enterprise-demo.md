@@ -84,8 +84,10 @@ All 4 local Web UIs bind strictly to `127.0.0.1` (zero external deps) and share 
 - **What you can do**: inspect uniform daily NDJSON execution logs (`~/.ai-kit-logs/ai-kit-YYYY-MM-DD.jsonl`); filter by **Status** (`ok`/`error`/`interrupted`), **Script**, and **Project**; check file count & byte size; delete entries or purge logs older than `N` days (default `7`).
 - **How**:
   ```bash
-  ai-kit observability                # Open Observability Web UI
+  ai-kit observability                # Open Observability Web UI (with real Harness Telemetry bar)
   ai-kit observability --purge-days 7 # CLI purge of logs older than 7 days
+  ai-kit telemetry                    # CLI summary of real harness tokens, tool calls & skill usage
+  ai-kit sync                         # Verify global skills & harness wrapper provenance alignment
   ```
 
 ## 4. 4-Minute Video Storyboard

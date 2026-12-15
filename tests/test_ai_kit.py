@@ -521,7 +521,7 @@ class AIKitEnterpriseTests(unittest.TestCase):
 
             # Verify no-args help, ci-check, digest, local-doc/shared-doc/backup --export-html
             noarg = subprocess.run([sys.executable, str(ai_kit_py)], capture_output=True, text=True, check=True)
-            self.assertIn("AI-KIT Unified CLI", noarg.stdout)
+            self.assertIn("HARNKIT (formerly AI-KIT) Unified CLI", noarg.stdout)
 
             ci_res = subprocess.run(
                 [sys.executable, str(ai_kit_py), "--project", str(proj), "ci-check", "--skills-root", str(ROOT)],
@@ -892,6 +892,214 @@ class AIKitEnterpriseTests(unittest.TestCase):
         # 3. Backward-compatible initialize (2024-11-05)
         init = srv.handle_request({"jsonrpc": "2.0", "id": 3, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}})
         self.assertEqual(init["result"]["protocolVersion"], "2024-11-05")
+
+    def test_broken_links_live_conflicts_sync_and_telemetry(self) -> None:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        sys.path.insert(0, str(ROOT / "ai-kit" / "scripts"))
+        sys.path.insert(0, str(ROOT / "team-memory-mcp"))
+        import doc_merge  # noqa: WPS433
+        import sync_mgr  # noqa: WPS433
+        import transcript_telemetry  # noqa: WPS433
+        import server as tm_server  # noqa: WPS433
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            proj = root / "proj"
+            docs = proj / "docs"
+            docs.mkdir(parents=True)
+
+            # 1. Broken .md link detection
+            (docs / "guide.md").write_text("# Guide\nSee [missing doc](nonexistent.md) for details.\n", encoding="utf-8")
+            an = doc_merge.analyze_docs(proj, use_git_authors=False)
+            self.assertEqual(an["counts"]["BROKEN_LINK"], 1)
+
+            # 2. Live conflict detection in team-memory server
+            dec_md = docs / "decisions.md"
+            dec_md.write_text("### ADR-0001: Local Web UI Port\nServer must listen on port 8080 only.\n", encoding="utf-8")
+            confs = tm_server.GitMemoryBackend._detect_section_conflicts("Local Web UI Port Server must listen on port 9090 only.", dec_md)
+            self.assertEqual(len(confs), 1)
+
+            # 3. sync_mgr alignment & provenance
+            skills_root = root / "skills"
+            (proj / "AGENTS.md").write_text("# AGENTS\nRule 1\n", encoding="utf-8")
+            (proj / "CLAUDE.md").write_text("Follow AGENTS.md\n", encoding="utf-8")
+            applied = sync_mgr.apply_sync(proj, skills_root=skills_root, source_root=ROOT, source_label="test-repo")
+            self.assertTrue(applied["ok"])
+            claude_row = next(h for h in applied["status"]["harnesses"] if h["harness"] == "claude_md")
+            self.assertEqual(claude_row["status"], "ALIGNED")
+            self.assertEqual(claude_row["provenance"]["source"], "test-repo")
+
+            # 4. Real transcript telemetry (synthetic Claude + Antigravity JSONL)
+            fake_home = root / "home"
+            c_dir = fake_home / ".claude" / "projects" / "p1"
+            c_dir.mkdir(parents=True)
+            (c_dir / "sess.jsonl").write_text(
+                json.dumps({
+                    "type": "assistant",
+                    "message": {
+                        "usage": {"input_tokens": 1200, "output_tokens": 300, "cache_read_input_tokens": 800, "cache_creation_input_tokens": 100},
+                        "content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "caveman"}}],
+                    },
+                }) + "\n",
+                encoding="utf-8",
+            )
+            ag_dir = fake_home / ".gemini" / "antigravity" / "brain" / "conv1" / ".system_generated" / "logs"
+            ag_dir.mkdir(parents=True)
+            (ag_dir / "transcript_full.jsonl").write_text(
+                json.dumps({
+                    "type": "PLANNER_RESPONSE",
+                    "tool_calls": [{"name": "read_file", "args": {"Path": "C:/Users/x/.agents/skills/ai-kit/SKILL.md"}}],
+                }) + "\n",
+                encoding="utf-8",
+            )
+            tel = transcript_telemetry.collect_telemetry(home_dir=fake_home, days=30)
+            self.assertEqual(tel["totals"]["sessions"], 2)
+            self.assertEqual(tel["totals"]["tool_calls"], 2)
+            self.assertEqual(tel["totals"]["input_tokens"], 1200)
+            self.assertEqual(tel["totals"]["output_tokens"], 300)
+            self.assertEqual(tel["totals"]["cache_read_tokens"], 800)
+            self.assertEqual(tel["skills"].get("caveman"), 1)
+            self.assertEqual(tel["skills"].get("ai-kit"), 1)
+
+    def test_e2e_multi_user_shared_git_and_conflicts(self) -> None:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        sys.path.insert(0, str(ROOT / "team-memory-mcp"))
+        import doc_merge  # noqa: WPS433
+        import server as tm_server  # noqa: WPS433
+        import team_web  # noqa: WPS433
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            bare_repo = base / "shared-team.git"
+            subprocess.run(["git", "init", "--bare", str(bare_repo)], check=True, capture_output=True)
+
+            # User A (Alice) on Project A
+            proj_a = base / "proj_a"
+            proj_a.mkdir()
+            backend_a = tm_server.GitMemoryBackend(
+                git_url=str(bare_repo),
+                branch="main",
+                cache_dir=str(base / "cache_a"),
+                subdir="docs",
+                author="Alice <alice@example.com>",
+            )
+            r1 = backend_a.record_decision(
+                title="API Port Policy",
+                context="Local dev server port",
+                decision="Server must listen on port 8080 only.",
+                alternatives="9090",
+                consequences="Consistent local port",
+            )
+            self.assertTrue(r1["id"].startswith("ADR-"))
+            self.assertNotIn("conflicts", r1)
+
+            # User B (Bob) on Project B sharing the exact same bare Git repo
+            proj_b = base / "proj_b"
+            proj_b.mkdir()
+            backend_b = tm_server.GitMemoryBackend(
+                git_url=str(bare_repo),
+                branch="main",
+                cache_dir=str(base / "cache_b"),
+                subdir="docs",
+                author="Bob <bob@example.com>",
+            )
+            recalled = backend_b.recall(query="8080")
+            self.assertGreaterEqual(recalled["count"], 1)
+
+            r2 = backend_b.record_decision(
+                title="API Port Policy",
+                context="Override dev port",
+                decision="Server must listen on port 9090 only.",
+                alternatives="8080",
+                consequences="Port conflict surfaced",
+            )
+            self.assertIn("conflicts", r2)
+            self.assertGreaterEqual(len(r2["conflicts"]), 1)
+
+            # Verify team_web extracts both Alice and Bob from shared Git docs
+            shared_docs = team_web.collect_docs(backend_b.docs_root)
+            all_authors = {a for d in shared_docs for a in d.get("authors", [])}
+            self.assertIn("Alice <alice@example.com>", all_authors)
+            self.assertIn("Bob <bob@example.com>", all_authors)
+
+            # Sync shared docs into proj_b/docs and run doc_merge --shared
+            sync_res = backend_b.sync_to_project_docs(str(proj_b))
+            self.assertTrue(sync_res["synced_files"])
+            dm_res = doc_merge.analyze_docs(proj_b, shared_docs_dir=backend_b.docs_root, use_git_authors=False)
+            self.assertTrue(dm_res["ok"])
+            self.assertGreaterEqual(dm_res["counts"]["IDENTICAL"], 1)
+
+            # Verify ltm.py live conflict detection across checkpoints
+            ltm_bin = ROOT / "ltm" / "bin" / "ltm.py"
+            shutil.copytree(ROOT / "ltm", proj_b / "ltm")
+            env = {**os.environ, "AI_KIT_LOG_DISABLE": "1"}
+            c1 = subprocess.run(
+                [sys.executable, str(proj_b / "ltm" / "bin" / "ltm.py"), "checkpoint", "--summary", "Server must listen on port 8080"],
+                cwd=str(proj_b), env=env, capture_output=True, text=True, check=True,
+            )
+            self.assertNotIn("conflicts", json.loads(c1.stdout))
+            c2 = subprocess.run(
+                [sys.executable, str(proj_b / "ltm" / "bin" / "ltm.py"), "checkpoint", "--summary", "Server must listen on port 9090"],
+                cwd=str(proj_b), env=env, capture_output=True, text=True, check=True,
+            )
+            c2_data = json.loads(c2.stdout)
+            self.assertIn("conflicts", c2_data)
+            self.assertGreaterEqual(len(c2_data["conflicts"]), 1)
+
+    def test_harnkit_rename_banner_and_cli_shims(self) -> None:
+        sys.path.insert(0, str(ROOT / "ai-kit" / "scripts"))
+        import ai_kit  # noqa: WPS433
+        import self_update  # noqa: WPS433
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            # 1. install-cli creates both harnkit and ai-kit shims
+            bin_dir = base / "bin"
+            rc = ai_kit.install_cli(["--bin-dir", str(bin_dir), "--no-profile", "--json"])
+            self.assertEqual(rc, 0)
+            self.assertTrue((bin_dir / "harnkit").is_file())
+            self.assertTrue((bin_dir / "ai-kit").is_file())
+            if os.name == "nt":
+                self.assertTrue((bin_dir / "harnkit.cmd").is_file())
+                self.assertTrue((bin_dir / "ai-kit.cmd").is_file())
+
+            # 2. Legacy alias prints HARNKIT rename notice to stderr
+            env = {**os.environ, "HARNKIT_LEGACY_ALIAS": "1", "AI_KIT_LOG_DISABLE": "1"}
+            proc = subprocess.run(
+                [sys.executable, str(ROOT / "ai-kit" / "scripts" / "ai_kit.py"), "help"],
+                env=env, capture_output=True, text=True, check=True,
+            )
+            self.assertIn("HARNKIT", proc.stderr)
+
+            # 3. self_update from <1.1.0 to 1.1.0 emits rename_banner
+            skills_dir = base / "skills"
+            old_ak = skills_dir / "ai-kit" / "scripts"
+            old_ak.mkdir(parents=True)
+            (old_ak / "ai_kit_setup.py").write_text('AI_KIT_VERSION = "1.0.7"\n', encoding="utf-8")
+
+            zip_bytes = (ROOT / "dist" / "ai-kit.zip").read_bytes()
+
+            class ZipHandler(http.server.BaseHTTPRequestHandler):
+                def log_message(self, format: str, *args: object) -> None:
+                    return
+                def do_GET(self) -> None:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/zip")
+                    self.send_header("Content-Length", str(len(zip_bytes)))
+                    self.end_headers()
+                    self.wfile.write(zip_bytes)
+
+            srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), ZipHandler)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                port = srv.server_address[1]
+                upd = self_update.apply_update(skills_dir, f"http://127.0.0.1:{port}/ai-kit.zip", "1.1.0", "deadbeef")
+                self.assertIn("rename_banner", upd)
+                self.assertIn("HARNKIT", upd["rename_banner"])
+                self.assertTrue((skills_dir / "harnkit" / "SKILL.md").is_file())
+            finally:
+                srv.shutdown()
+                srv.server_close()
 
 
 if __name__ == "__main__":
