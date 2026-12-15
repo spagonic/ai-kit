@@ -173,8 +173,8 @@
 const SCENES = [
   {
     sec: 40,
-    it: { title: "1. Cos'è AI-KIT", sub: "0:40" },
-    en: { title: "1. What is AI-KIT", sub: "0:40" },
+    it: { title: "1. Cos'è HARNKIT", sub: "0:40" },
+    en: { title: "1. What is HARNKIT", sub: "0:40" },
     render: (L) => `
       <div class="kicker">${L==='it'?'PANORAMICA & ARCHITETTURA':'OVERVIEW & ARCHITECTURE'}</div>
       <h1>${L==='it'?'Toolkit Harness-Indipendente, Zero Dipendenze':'Harness-Independent, Zero-Dependency Toolkit'}</h1>
@@ -195,8 +195,8 @@ const SCENES = [
       <div class="kicker">${L==='it'?'INSTALLAZIONE GLOBALE':'GLOBAL INSTALLATION'}</div>
       <h1>${L==='it'?'Setup sulla macchina in un comando':'One-Command Machine Setup'}</h1>
       <p class="lead">${L==='it'
-        ? 'Installa le skill globali (~/.agents/skills/) e registra il comando globale ai-kit nel terminale.'
-        : 'Installs global skills (~/.agents/skills/) and registers the global ai-kit terminal command.'}</p>
+        ? 'Installa le skill globali (~/.agents/skills/) e registra il comando globale harnkit nel terminale.'
+        : 'Installs global skills (~/.agents/skills/) and registers the global harnkit terminal command.'}</p>
       <div class="term"><span class="cmd"># Linux / macOS</span>
 curl -fsSL https://raw.githubusercontent.com/spagonic/harnkit/main/install.sh | sh
 
@@ -204,7 +204,7 @@ curl -fsSL https://raw.githubusercontent.com/spagonic/harnkit/main/install.sh | 
 irm https://raw.githubusercontent.com/spagonic/harnkit/main/install.ps1 | iex
 
 <span class="cmd"># Verifica prerequisiti & stato</span>
-ai-kit prereqs
+harnkit prereqs
 <span class="ok">[OK] Python 3.13 · Git · gh · global skills aligned</span></div>`
   },
   {
@@ -212,12 +212,12 @@ ai-kit prereqs
     it: { title: "3. Istanziazione su Progetto", sub: "0:45" },
     en: { title: "3. Project Setup", sub: "0:45" },
     render: (L) => `
-      <div class="kicker">ai-kit setup · PROFILO ENTERPRISE</div>
-      <h1>${L==='it'?'Attivare AI-KIT su progetto nuovo o esistente':'Initialize AI-KIT on New or Existing Repos'}</h1>
+      <div class="kicker">harnkit setup · PROFILO ENTERPRISE</div>
+      <h1>${L==='it'?'Attivare HARNKIT su progetto nuovo o esistente':'Initialize HARNKIT on New or Existing Repos'}</h1>
       <p class="lead">${L==='it'
         ? 'Non sovrascrive mai i tuoi .md esistenti: crea backup preventivo, genera wrapper cross-harness (AGENTS.md, CLAUDE.md, Copilot) e configura LTM + docs + MCP.'
         : 'Never overwrites existing .md files: creates a backup first, generates cross-harness wrappers, and sets up LTM + docs + MCP.'}</p>
-      <div class="term"><span class="cmd">ai-kit setup . --profile enterprise</span>
+      <div class="term"><span class="cmd">harnkit setup . --profile enterprise</span>
 <span class="ok">[BACKUP] .ai-kit-backup/20261215-090558 (12 files)</span>
 <span class="ok">[DOCS]   scaffolded missing templates (existing .md untouched)</span>
 <span class="ok">[LTM]    initialized ltm/store/*.jsonl & ltm/runtime/last-recall.md</span>
@@ -232,7 +232,7 @@ ai-kit prereqs
       <div class="kicker">SESSION START · SESSION END · 🦴 CAVEMAN</div>
       <h1>${L==='it'?'Continuità tra sessioni e risparmio token':'Cross-Session Continuity & Token Savings'}</h1>
       <div class="grid">
-        <div class="card"><h3>INIZIO SESSIONE / SESSION START</h3><ul><li>Check versione AI-KIT (TTL 12h)</li><li>Carica <code>last-recall.md</code> + <code>docs/</code></li><li>Auto-pull <code>team-memory</code> + check <code>doc-merge --shared</code></li></ul></div>
+        <div class="card"><h3>INIZIO SESSIONE / SESSION START</h3><ul><li>Check versione HARNKIT (TTL 12h)</li><li>Carica <code>last-recall.md</code> + <code>docs/</code></li><li>Auto-pull <code>team-memory</code> + check <code>doc-merge --shared</code></li></ul></div>
         <div class="card"><h3>FINE SESSIONE / SESSION END</h3><ul><li>Riepilogo unico <code>[LOCAL]</code> vs <code>[SHARED]</code></li><li>Una sola conferma utente</li><li>Checkpoint LTM + check backup &gt;7 giorni</li></ul></div>
       </div>
       <div class="term"><span class="cmd">🦴 INIZIO SESSIONE</span>
@@ -247,11 +247,11 @@ ai-kit prereqs
       <div class="kicker">KNOWLEDGE LIFECYCLE</div>
       <h1>${L==='it'?'Da memoria locale LTM a conoscenza condivisa senza conflitti':'From Local LTM to Conflict-Free Shared Docs'}</h1>
       <img class="hero-img" src="../assets/ai-kit-knowledge-flow.jpg" alt="Knowledge Lifecycle" />
-      <div class="term"><span class="cmd">ai-kit promote --id chk_014 --target docs/decisions.md</span>
+      <div class="term"><span class="cmd">harnkit promote --id chk_014 --target docs/decisions.md</span>
 <span class="ok">[SECRET-SCAN] 0 secrets/PII</span>
 <span class="ok">[PROMOTED] chk_014 -> docs/decisions.md (author: Alice &lt;alice@org.com&gt;)</span>
 
-<span class="cmd">ai-kit doc-merge --shared --apply</span>
+<span class="cmd">harnkit doc-merge --shared --apply</span>
 <span class="ok">[DOC-MERGE] scanned=59 | IDENTICAL=1 REDUNDANT=0 CONFLICT=1 BROKEN_LINK=0</span>
 <span class="warn">[CONFLICT] docs/config.md (API Port): Alice "8080" vs Bob "9090" -> scelta richiesta</span></div>`
   },
@@ -264,9 +264,9 @@ ai-kit prereqs
       <h1>${L==='it'?'Collaborazione live con attribuzione Git':'Live Team Collaboration with Git Attribution'}</h1>
       <div class="grid">
         <div class="card"><h3>MCP 2.0 (2026-07-28) Livello 1</h3><p><code>server/discover</code> stateless, <code>_meta.protocolVersion</code> e cache hint <code>ttlMs</code> su <code>tools/list</code>, retrocompatibile con <code>2024-11-05</code>.</p></div>
-        <div class="card"><h3>Web UI con Filtro Account</h3><p><code>ai-kit shared-doc</code> estrae gli autori Git (<code>Name &lt;email&gt;</code>) e permette di filtrare per Progetto, Cartella e <strong>Account Git</strong>.</p></div>
+        <div class="card"><h3>Web UI con Filtro Account</h3><p><code>harnkit shared-doc</code> estrae gli autori Git (<code>Name &lt;email&gt;</code>) e permette di filtrare per Progetto, Cartella e <strong>Account Git</strong>.</p></div>
       </div>
-      <div class="term"><span class="cmd">ai-kit shared-doc --pull</span>
+      <div class="term"><span class="cmd">harnkit shared-doc --pull</span>
 <span class="ok">[WEB] http://127.0.0.1:8765 — filters: Project | Folder | Account (Alice, Bob)</span></div>`
   },
   {
@@ -274,10 +274,10 @@ ai-kit prereqs
     it: { title: "7. Sync & Provenienza Harness", sub: "0:40" },
     en: { title: "7. Harness Sync & Provenance", sub: "0:40" },
     render: (L) => `
-      <div class="kicker">ai-kit sync</div>
+      <div class="kicker">harnkit sync</div>
       <h1>${L==='it'?'Tutti gli AI tool allineati con provenienza tracciata':'All Harnesses Aligned with Tracked Provenance'}</h1>
-      <div class="term"><span class="cmd">ai-kit sync --apply</span>
-<span class="ok">  skill   ai-kit             ALIGNED</span>
+      <div class="term"><span class="cmd">harnkit sync --apply</span>
+<span class="ok">  skill   harnkit            ALIGNED</span>
 <span class="ok">  skill   caveman            ALIGNED</span>
 <span class="ok">  skill   team-memory-mcp    ALIGNED</span>
 <span class="ok">  harness AGENTS.md                        ALIGNED</span>
@@ -292,21 +292,21 @@ ai-kit prereqs
       <div class="kicker">SECURE BY DESIGN</div>
       <h1>${L==='it'?'Backup esterni, Git Hooks e Gate CI':'External Backups, Git Hooks & CI Gates'}</h1>
       <img class="hero-img" src="../assets/ai-kit-governance-telemetry.jpg" alt="Governance and Telemetry" />
-      <div class="term"><span class="cmd">ai-kit hooks install</span>   <span class="ok"># pre-commit (secret_guard) + pre-push (ci-check)</span>
-<span class="cmd">ai-kit ci-check</span>        <span class="ok"># strict install check + org policy + secret scan</span>
-<span class="cmd">ai-kit backup --reason "pre-refactor"</span>  <span class="ok"># snapshot fuori Git + Web UI purge</span></div>`
+      <div class="term"><span class="cmd">harnkit hooks install</span>   <span class="ok"># pre-commit (secret_guard) + pre-push (ci-check)</span>
+<span class="cmd">harnkit ci-check</span>        <span class="ok"># strict install check + org policy + secret scan</span>
+<span class="cmd">harnkit backup --reason "pre-refactor"</span>  <span class="ok"># snapshot fuori Git + Web UI purge</span></div>`
   },
   {
     sec: 45,
     it: { title: "9. Telemetria Reale da Transcript", sub: "0:45" },
     en: { title: "9. Real Transcript Telemetry", sub: "0:45" },
     render: (L) => `
-      <div class="kicker">ai-kit telemetry · ZERO STIME FINTE</div>
+      <div class="kicker">harnkit telemetry · ZERO STIME FINTE</div>
       <h1>${L==='it'?'Dati reali dai log locali degli harness':'Real Metrics from Local Harness Transcripts'}</h1>
       <p class="lead">${L==='it'
         ? 'Scanner read-only su Claude Code, Codex, Kiro, Copilot e Antigravity: legge token API reali, tool calls ed errori senza salvare prompt.'
         : 'Read-only scanner across Claude Code, Codex, Kiro, Copilot, and Antigravity: reads real API tokens, tool calls, and errors without storing prompts.'}</p>
-      <div class="term"><span class="cmd">ai-kit telemetry</span>
+      <div class="term"><span class="cmd">harnkit telemetry</span>
 <span class="ok">[TELEMETRY] window=30d | sessions=7 tool_calls=292 errors=0 | in=201529 out=737 cache_read=172416</span>
   - codex        sessions=1 calls=6   in=201529 out=737
   - antigravity  sessions=3 calls=284 skills={'ai-kit': 96, 'caveman': 3}</div>`
