@@ -1,100 +1,157 @@
-# HARNKIT (formerly AI-KIT) Enterprise Tutorial & Demo
+# HARNKIT (formerly AI-KIT) — Complete Enterprise Demo (v1.1.0)
 
 > **Language:** English | [Italiano](enterprise-demo.it.md) | [Extended Deep-Dive Guide](deep-dive.md) | [Interactive Animated Walkthrough](https://spagonic.github.io/harnkit/demo/)
 
-![AI-KIT Enterprise Demo](../assets/ai-kit-demo.gif)
+![HARNKIT Architecture](../assets/ai-kit-architecture-hero.jpg)
 
-End-to-end practical guide for team onboarding, daily multi-harness workflows, and video demo walkthroughs.
+End-to-end practical guide covering installation, existing-repo onboarding, multi-harness session workflows, conflict-free Git team sharing, real transcript telemetry, and automated test reporting with **HARNKIT** (`harnkit` / `/harnkit`, with `ai-kit` legacy alias active).
 
-## 1. 60-Second Onboarding (`--profile enterprise`)
+---
+
+## 1. 60-Second Install & Onboarding (`--profile enterprise`)
+
+```powershell
+# Windows (PowerShell) — 1-line global install
+irm https://raw.githubusercontent.com/spagonic/harnkit/main/install.ps1 | iex
+```
+```bash
+# Linux / macOS — 1-line global install
+curl -fsSL https://raw.githubusercontent.com/spagonic/harnkit/main/install.sh | sh
+```
+
+Check prerequisites and initialize any new or existing repository:
 
 ```bash
-# 1. Check OS prerequisites and global skills
-ai-kit prereqs
-ai-kit doctor
-
-# 2. Initialize a repo with enterprise policy, secret guard, LTM, docs, and team MCP
-ai-kit setup /path/to/repo --profile enterprise \
+harnkit prereqs
+harnkit doctor
+harnkit setup /path/to/repo --profile enterprise \
   --team-git-url "https://github.com/org/team-memory.git" \
   --team-branch team-memory --team-subdir docs
 ```
 
-Automatically provisioned:
-- `AGENTS.md`, `CLAUDE.md`, `.claude/commands/ai-kit.md`, `.github/copilot-instructions.md`
-- `docs/` (ADR, Lessons, Runbook, Security, Glossary, Handoffs)
-- `ltm/` (persistent stdlib-only local memory)
-- `scripts/backup.py`, `scripts/backup_web.py`, `scripts/secret_guard.py`
-- `ai-kit.policy.json` (org policy enforced in CI)
-- `.mcp.json` and `.vscode/mcp.json` for `team-memory-mcp`
+**Existing repository safety:**
+- Existing `docs/*.md` files are **never overwritten** (`setup` only adds missing structured templates).
+- Creates a pre-edit backup in `.ai-kit-backup/` before updating `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, or `.kiro/`.
+- Configures `.mcp.json` and `.vscode/mcp.json` for **`team-memory-mcp`** (**MCP `2024-11-05`** + **MCP 2.0 `2026-07-28` Level 1** stateless support).
 
-## 2. Unified `harnkit` Commands *(legacy `/ai-kit` alias active)*
+---
+
+## 2. All `harnkit` / `/harnkit` Commands
 
 | Command | Action |
 |---|---|
-| `harnkit help` | List all available commands |
-| `harnkit prereqs` | OS prerequisite check + install guide |
-| `harnkit local-doc` | Open LTM local docs/memory Web UI (`ltm_web.py`) |
-| `harnkit shared-doc` | Open Git-backed shared team docs Web UI (`team_web.py`, with Git Account filter) |
-| `harnkit doc-merge` | Detect redundant, conflicting, or broken-link docs (`--shared`, `--apply`) |
-| `harnkit promote` | Promote local LTM checkpoint/concept to shared `docs/` |
+| `harnkit help` | List all available commands & options (`en`/`it` auto-detect) |
+| `harnkit prereqs` | Check Python ≥ 3.10, Git, `gh`, and global skills |
+| `harnkit setup` | Setup/migration wizard (`minimal` \| `standard` \| `enterprise`) |
+| `harnkit doctor` | Full health check (skills, project, LTM, `.mcp.json`, MCP) |
+| `harnkit local-doc` | Open LTM local memory & docs Web UI (`ltm_web.py`) |
+| `harnkit shared-doc` | Open Git-backed shared team docs Web UI (`team_web.py` + Git Account filter) |
+| `harnkit doc-merge` | Detect `IDENTICAL`, `REDUNDANT`, `CONFLICT`, `GIT_CONFLICT`, and `BROKEN_LINK` (`.md`) |
+| `harnkit promote` | Promote a local LTM checkpoint/concept to shared `docs/` (with `secret_guard` + conflict check) |
 | `harnkit sync` | Check/sync global skills & harness wrapper provenance (`--apply`) |
-| `harnkit telemetry` | Read-only harness transcript telemetry (real API tokens, tool calls, skill usage) |
-| `harnkit backup` | Create backup (if `--reason`) & open Search/Purge Web UI (`backup_web.py`) |
-| `harnkit version` | Show global vs workspace vs remote versions (read-only) |
-| `harnkit update` | Apply updates to global skills & workspace(s) (`--scan-dir`, `--sync-policy`) |
-| `harnkit observability` | Open NDJSON Logs & Telemetry Web UI (`observability_web.py`) |
-| `harnkit hooks` | Install/status/uninstall Git `pre-commit` & `pre-push` hooks |
-| `harnkit digest` | Team activity digest (`decisions`, `lessons`, `handoffs`) |
+| `harnkit telemetry` | Read-only local harness transcript telemetry (real API tokens, tool calls, skill usage) |
+| `harnkit observability` | Open NDJSON Logs & real Harness Telemetry Web UI (`observability_web.py`) |
+| `harnkit backup` | Create external backup + Search/Purge Web UI (`backup_web.py`) |
+| `harnkit version` | Compare global, workspace, and remote versions (read-only) |
+| `harnkit update` | Update global skills & workspaces (`--scan-dir`, automatic `v1.1.0+` rename banner) |
+| `harnkit hooks` | Install/check/uninstall Git `pre-commit` (`secret-scan`) & `pre-push` (`ci-check`) hooks |
+| `harnkit digest` | Shared team activity digest (`decisions`, `lessons`, `handoffs`) |
 | `harnkit secret-scan` | Scan files or `--staged` Git diff for secrets/PII |
 | `harnkit ci-check` | Full CI gate (`--strict --policy --scan-secrets`) |
+| `harnkit ltm <args>` | Pass-through to LTM CLI (`checkpoint`, `health`, `search`, `harmonize`, ...) |
+| `harnkit mcp-probe` | Probe live MCP servers configured in `.mcp.json` |
+| `harnkit install-cli` | Install global `harnkit` terminal command (plus `ai-kit` alias) |
 
-## 3. The 4 Web UIs — What You Can Do & How
+---
 
-All 4 local Web UIs bind strictly to `127.0.0.1` (zero external deps) and share a sticky collapsible left filter sidebar (`☰`) with **Project** filtering:
+## 3. Session Loop (`SESSION START` / `SESSION END` & Caveman `🦴`)
 
-### 1. Local LTM Explorer (`ai-kit local-doc`)
+- **`SESSION START` / `INIZIO SESSIONE`**:
+  1. Checks HARNKIT version (12h TTL) and offers updates if available.
+  2. Reads `ltm/runtime/last-recall.md` and `active-context.json`.
+  3. Reads `docs/README.md` and relevant `docs/` files.
+  4. If `team-memory` is configured, pulls live shared updates (`team_recall`) and runs `doc-merge --shared` to surface colleague changes or conflicts.
+  5. Activates operational rules (`always fix`, external backups, no inline scripts, `🦴` Caveman `full`).
+
+- **`SESSION END` / `FINE SESSIONE`**:
+  1. Presents a single pre-classified `[LOCAL]` vs `[SHARED]` list for **one-shot confirmation**.
+  2. Updates `ltm/` (local) and `docs/` / `team-memory` (shared via `harnkit promote` or MCP), running `harnkit doc-merge` if sections overlap.
+  3. Reviews `tmp/` scripts and checks backups older than 7 days (`--check-old --retention-days 7`).
+
+---
+
+## 4. Knowledge Lifecycle: `promote`, `doc-merge` & Live Conflict Detection
+
+![Knowledge Lifecycle](../assets/ai-kit-knowledge-flow.jpg)
+
+1. **Promote local LTM to shared `docs/`:**
+   ```bash
+   harnkit promote --id chk_001 --target docs/decisions.md
+   ```
+   - Scans content with `secret_guard.py` (blocks secrets/PII).
+   - Checks for conflicts against existing `docs/decisions.md` entries.
+   - Appends section with Git account attribution (`<!-- ai-kit:author="Alice <alice@org.com>" -->`) and marks the checkpoint as promoted.
+2. **Live conflict detection at write time:**
+   - `ltm.py checkpoint` flags conflicting local checkpoints (e.g., `port 8080` vs `port 9090`).
+   - `team-memory-mcp` (`team_record_decision`, `team_record_lesson`) detects opposing values/polarity against existing shared ADRs/lessons.
+3. **Deduplication, conflicts & broken links (`harnkit doc-merge`):**
+   ```bash
+   harnkit doc-merge --shared          # Read-only: IDENTICAL, REDUNDANT, CONFLICT, BROKEN_LINK
+   harnkit doc-merge --shared --apply  # Backup + collapse IDENTICAL preserving all authors
+   ```
+   - `CONFLICT` items are never overwritten silently; explicit human choice is always required.
+
+---
+
+## 5. The 4 Local Web UIs (`127.0.0.1`)
+
+All 4 Web UIs bind strictly to `127.0.0.1` (zero external dependencies) with a sticky collapsible filter sidebar (`☰`):
+
+### 1. Local LTM Explorer (`harnkit local-doc`)
 ![Local LTM Explorer](../assets/ui-local-doc.png)
-- **What you can do**: browse `checkpoints`, `open threads`, `sessions`, and `events`; filter by **Project** or **File/Path**; inspect `last-recall.md` & conflict detection; delete stale records or run **Harmonize** (`--keep-last`, compact events, close old threads).
-- **How**:
-  ```bash
-  ai-kit local-doc                    # Launch Web UI & open browser
-  ai-kit local-doc --port 8765        # Fixed port
-  ```
+- Browse `checkpoints`, `open_threads`, `sessions`, and `events`; filter by **Project** or **Path**; inspect `last-recall.md`; run **Harmonize**.
 
-### 2. Shared Team Docs (`ai-kit shared-doc`)
+### 2. Shared Team Docs (`harnkit shared-doc`)
 ![Shared Team Docs](../assets/ui-shared-doc.png)
-- **What you can do**: search shared Markdown docs (`decisions.md`, `architecture.md`, `lessons.md`, `handoffs/`), filter by **Project**, **Folder**, and **Git Account**, preview content with author attribution, and pull latest team commits via **Sync Git (Pull)**.
-- **How**:
+- Search shared Git docs (`decisions.md`, `architecture.md`, `lessons.md`, `handoffs/`).
+- Filter by **Project**, **Folder**, and **Git Account** (`#authorFilter`), with author attribution and **Sync Git (Pull)**.
   ```bash
-  ai-kit shared-doc                   # Launch Team Docs Web UI (with Account filter)
-  ai-kit shared-doc --pull            # Pull latest Git commits before opening
-  ai-kit doc-merge --shared           # Detect redundant or conflicting sections across authors
-  ai-kit promote --id <chk-id>        # Promote local LTM concept to shared docs/
-  ai-kit digest                       # Print recent team activity in terminal
+  harnkit shared-doc --pull
+  harnkit digest
   ```
 
-### 3. Backup Manager (`ai-kit backup`)
+### 3. Backup Manager (`harnkit backup`)
 ![Backup Manager](../assets/ui-backup.png)
-- **What you can do**: search pre-edit snapshots across `global` (`~/.ai-kit-backups/`), `local` (`.ai-kit-backup/`), and `skills-*`; filter by **Scope**, **Project**, and **Min age (days)**; inspect snapshot file lists; purge selected or `> N days` backups.
-- **How**:
+- Search and selectively purge external pre-edit snapshots (`global` in `~/.ai-kit-backups/`, `local` in `.ai-kit-backup/`, `skills-*`).
   ```bash
-  ai-kit backup                       # Open Backup Search & Purge Web UI
-  ai-kit backup --reason "pre-edit"   # Create snapshot first, then open UI
-  ai-kit backup --reason "snap" --no-web  # CLI snapshot only
+  harnkit backup --reason "pre-refactor"
   ```
 
-### 4. Observability Logs (`ai-kit observability`)
+### 4. Observability Logs & Real Telemetry (`harnkit observability`)
 ![Observability Logs](../assets/ui-observability.png)
-- **What you can do**: inspect uniform daily NDJSON execution logs (`~/.ai-kit-logs/ai-kit-YYYY-MM-DD.jsonl`); filter by **Status** (`ok`/`error`/`interrupted`), **Script**, and **Project**; check file count & byte size; delete entries or purge logs older than `N` days (default `7`).
-- **How**:
-  ```bash
-  ai-kit observability                # Open Observability Web UI (with real Harness Telemetry bar)
-  ai-kit observability --purge-days 7 # CLI purge of logs older than 7 days
-  ai-kit telemetry                    # CLI summary of real harness tokens, tool calls & skill usage
-  ai-kit sync                         # Verify global skills & harness wrapper provenance alignment
-  ```
+- Inspect daily NDJSON logs (`~/.ai-kit-logs/ai-kit-YYYY-MM-DD.jsonl`, 10 MB rotation, 7d retention) alongside the live **Harness Telemetry** bar from local transcripts.
 
-## 4. Automated Test Report & Interactive Walkthrough
+---
 
-- **Interactive Animated Walkthrough (10 chapters, ~7 min):** [https://spagonic.github.io/harnkit/demo/](https://spagonic.github.io/harnkit/demo/)
-- **Automated Test Report (`scripts/test_report.py`):** runs `verify_ai_kit.py`, `ltm.py selftest`, `server.py --selftest` (MCP `2024-11-05` + MCP 2.0 `2026-07-28` Level 1), and all 15 E2E/unit tests, writing `ltm/reports/test-report-latest.md` + CI `$GITHUB_STEP_SUMMARY`.
+## 6. Provenance Sync, Real Telemetry & Automated Test Reports
+
+![Governance and Telemetry](../assets/ai-kit-governance-telemetry.jpg)
+
+1. **Harness Alignment (`harnkit sync`):**
+   ```bash
+   harnkit sync          # Check ALIGNED / DRIFT / MISSING across skills & wrappers
+   harnkit sync --apply  # Sync global skills and stamp <!-- ai-kit:source="..." sha="..." -->
+   ```
+2. **Real Transcript Telemetry (`harnkit telemetry`):**
+   ```bash
+   harnkit telemetry --days 30
+   ```
+   - Read-only scanner across Claude Code, Codex, Kiro, Copilot, and Antigravity local transcripts (never stores prompts or message text).
+   - Reports **real API tokens** (`input_tokens`, `output_tokens`, `cache_read_tokens`), `tool_calls`, errors, and skill activations.
+3. **Security Gates & Automated Test Report (`scripts/test_report.py`):**
+   ```bash
+   harnkit hooks install
+   harnkit ci-check
+   python scripts/test_report.py
+   ```
+   - Runs `verify_ai_kit.py`, `ltm.py selftest`, `server.py --selftest`, and all 15 E2E/unit tests (**15/15 PASS**), automatically writing `ltm/reports/test-report-latest.md`, `.json`, and GitHub Actions `$GITHUB_STEP_SUMMARY`.
